@@ -12,7 +12,7 @@
   // custom domain (zone must be in this Cloudflare account):
   // "routes": [{ "pattern": "portal.epil.biz", "custom_domain": true }],
   "d1_databases": [
-    { "binding": "DB", "database_name": "epil-sc-portal", "database_id": "REPLACE-WITH-D1-ID", "migrations_dir": "server/migrations" }
+    { "binding": "DB", "database_name": "epil-sc-portal", "database_id": "d0ec5688-c5fb-4925-b712-ad8795ff89e5", "migrations_dir": "server/migrations" }
   ]
   // uploads > 1.9 MB: enable R2 and add
   // "r2_buckets": [{ "binding": "FILES", "bucket_name": "epil-portal-files" }]
