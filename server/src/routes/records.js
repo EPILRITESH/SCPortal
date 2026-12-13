@@ -2,7 +2,8 @@
 import { Router } from 'express';
 import { all, get, run, httpError } from '../db.js';
 import { requireAuth, requireRole } from '../auth.js';
-import { recomputeSales, derive } from '../sales.js';
+import { recomputeSales } from '../sales.js';
+import { syncScot } from '../fms.js';
 import { process_, parseRecord, createRecord, updateRecord, completeStep, attachFlow, stepsOf, flowOf, listTasks, importRows } from '../fms.js';
 
 const r = Router();
@@ -35,7 +36,7 @@ r.get('/records/:process', async (req, res) => {
   const rows = (await all(`SELECT * FROM records WHERE ${where.join(' AND ')} ORDER BY id DESC LIMIT ?`, ...p, Math.min(Number(limit) || 500, 5000))).map(parseRecord);
   if (proc.key === 'crr' && rows.length) {
     const es = Object.fromEntries((await all('SELECT * FROM enquiry_sales WHERE record_id IN (SELECT value FROM json_each(?))', JSON.stringify(rows.map((x) => x.id)))).map((x) => [x.record_id, x]));
-    for (const x of rows) { x.sales = es[x.id] || null; x.derived = derive(x.fields); }
+    for (const x of rows) x.sales = es[x.id] || null;
   }
   // show linked records by code + title
   const links = proc.fields.filter((f) => f.type === 'record');
@@ -68,8 +69,8 @@ r.get('/records/:process/:id', async (req, res) => {
 /** CRR: category / location come from the dealer master when left empty (sheet: CLIENT DETAILS lookup). */
 async function withDealer(processKey, body) {
   if (processKey !== 'crr' || !body?.dealer) return body;
-  const d = await get('SELECT type, location FROM dealers WHERE name=?', body.dealer);
-  return d ? { ...body, category: body.category || d.type, location: body.location || d.location } : body;
+  const d = await get('SELECT * FROM dealers WHERE name=?', body.dealer);
+  return d ? { ...body, category: body.category || d.type, location: body.location || d.location, contact_no: body.contact_no || d.contact_no, email: body.email || d.email, contact_person: body.contact_person || d.contact_person } : body;
 }
 r.post('/records/:process', async (req, res) => {
   const id = await createRecord(req.params.process, await withDealer(req.params.process, req.body || {}), req.user);
@@ -78,7 +79,7 @@ r.post('/records/:process', async (req, res) => {
 });
 r.put('/records/:process/:id', async (req, res) => {
   await updateRecord(req.params.process, Number(req.params.id), await withDealer(req.params.process, req.body || {}), req.user);
-  if (req.params.process === 'crr') await recomputeSales([Number(req.params.id)]);
+  if (req.params.process === 'crr') { if ('scot_type' in (req.body || {})) await syncScot(Number(req.params.id), req.user); await recomputeSales([Number(req.params.id)]); }
   res.json({ ok: true });
 });
 

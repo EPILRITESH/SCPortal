@@ -82,7 +82,8 @@ ecs = {}
 for r in wb['CRR - ECS FORM'].iter_rows(min_row=3, values_only=True):
     c = s(r[2])
     if c:
-        ecs[c] = {'so_number': s(r[11]), 'shade': s(r[12]), 'bf_gsm_size_reels': s(r[13]), 'crm_activity': s(r[14]), 'delivery_date': day(r[15])}
+        ecs[c] = {'so_number': s(r[11]), 'shade': s(r[12]), 'bf_gsm_size_reels': s(r[13]), 'crm_activity': s(r[14]), 'delivery_date': day(r[15]),
+                  'contact_no': s(r[18]) if len(r) > 18 else None, 'email': s(r[19]) if len(r) > 19 else None, 'contact_person': s(r[20]) if len(r) > 20 else None}
 
 SHADES = {'GOLDEN', 'NATURAL', 'CADBURY'}
 stats = collections.Counter()
@@ -109,7 +110,8 @@ for r in wb['FMS - 31 CRR'].iter_rows(min_row=9, values_only=True):
         'delivery_date': e2.get('delivery_date'), 'only_s1_date': day(g('BA')), 'c7d7_sales': s(g('BO')) if s(g('BO')) in ('YES', 'NO') else None,
         # captured by the steps
         'scot_type': s(g('R')), 'runs': s(g('S')), 'lead_assigned_to': s(g('T')), 'scot_type_3': s(g('AC')),
-        'next_followup_date': day(g('AB')),
+        'next_followup_date': day(g('AB')), 'comment': s(g('AK')), 'last_order_date': day(g('BL')), 'pi_followup_date': day(g('BN')),
+        'contact_no': e2.get('contact_no'), 'email': e2.get('email'), 'contact_person': e2.get('contact_person'),
     }
     if fields['shade']:
         fields['shade'] = fields['shade'].upper()
@@ -150,38 +152,40 @@ for r in wb['FMS - 31 CRR'].iter_rows(min_row=9, values_only=True):
 
     if not m1a:
         steps['M1'] = {'planned_at': m1p}
-        stage = 'Meeting'
+        stage = 'Step-1 (MEETING)'
     else:
         stats['M1 done'] += 1
         if scot == 'NO':
-            steps['M1'] = {'planned_at': m1p, 'actual_at': m1a, 'result': 'Done – No Order (NO)', 'delay_hours': delay(m1p, m1a), 'data': {'scot_type': 'NO', 'runs': fields['runs']}}
-            status, stage, closed = 'Closed', 'Done – No Order (NO)', m1a
+            steps['M1'] = {'planned_at': m1p, 'actual_at': m1a, 'result': 'Done', 'delay_hours': delay(m1p, m1a)}
+            status, stage, closed = 'Closed', 'SCOT TYPE: NO', m1a
         else:
-            steps['M1'] = {'planned_at': m1p, 'actual_at': m1a, 'result': 'Done', 'delay_hours': delay(m1p, m1a), 'data': {'scot_type': fields['scot_type'], 'runs': fields['runs']}}
+            steps['M1'] = {'planned_at': m1p, 'actual_at': m1a, 'result': 'Done', 'delay_hours': delay(m1p, m1a)}
             l2p = ts(g('U')) or at19(m1a[:10])
             l2a = actual('L2', g('V'))
             if not l2a:
                 steps['L2'] = {'planned_at': l2p}
-                stage = 'Lead Assign'
+                stage = 'Step-2 (LEAD ASSIGN TO)'
             else:
                 stats['L2 done'] += 1
-                steps['L2'] = {'planned_at': l2p, 'actual_at': l2a, 'result': 'Assigned', 'delay_hours': delay(l2p, l2a), 'data': {'lead_assigned_to': fields['lead_assigned_to']}}
+                steps['L2'] = {'planned_at': l2p, 'actual_at': l2a, 'result': 'Done', 'delay_hours': delay(l2p, l2a)}
                 fu = [x for x in log.get((code, 'FU'), []) if x['t'][:10] >= floor]
-                n3p = ts(g('Y')) or (at19(fu[-1]['next']) if fu and fu[-1]['next'] else at19(l2a[:10]))
+                # the latest follow-up date is the plan (portal keeps the loop; the sheet looked at the first one only)
+                n3p = (at19(fu[-1]['next']) if fu and fu[-1]['next'] else None) or ts(g('Y')) or at19(l2a[:10])
+                if fu and fu[-1]['next']:
+                    fields['next_followup_date'] = fu[-1]['next']
                 n3a = actual('N3', g('Z'))
                 prev = at19(l2a[:10])
                 for i, x in enumerate(fu, 1):
-                    hist.append({'step_code': 'N3', 'followup_no': i, 'planned_at': prev, 'done_at': x['t'], 'next_date': at19(x['next']), 'remark': x['remark']})
+                    hist.append({'step_code': 'N3', 'followup_no': i, 'planned_at': prev, 'done_at': x['t'], 'next_date': at19(x['next']), 'result': 'Next Follow Up', 'remark': x['remark']})
                     prev = at19(x['next']) or prev
                 stats['follow-up history rows'] += len(hist)
                 if not n3a:
                     steps['N3'] = {'planned_at': n3p, 'follow_ups': len(hist)}
-                    stage = 'Negotiation / Follow-up'
+                    stage = 'Step-3 (NEGOTIATION )'
                 else:
                     stats['N3 done'] += 1
-                    steps['N3'] = {'planned_at': n3p, 'actual_at': n3a, 'result': 'Negotiation Done', 'delay_hours': delay(n3p, n3a), 'follow_ups': len(hist),
-                                   'data': {'scot_type_3': fields['scot_type_3'], 'next_followup_date': fields['next_followup_date']}}
-                    status, stage, closed = 'Closed', 'Negotiation Done', n3a
+                    steps['N3'] = {'planned_at': n3p, 'actual_at': n3a, 'result': 'Done', 'delay_hours': delay(n3p, n3a), 'follow_ups': len(hist)}
+                    status, stage, closed = 'Closed', 'Completed', n3a
     rows.append({'code': code, 'status': status, 'stage': stage, 'created_at': ts(g('A')), 'closed_at': closed, 'fields': fields, 'steps': steps, 'followups': hist})
     stats[f'status {status}'] += 1
 
@@ -199,27 +203,43 @@ for r in wb['CLIENT DETAILS'].iter_rows(min_row=2, values_only=True):
     n = s(r[0])
     if n:
         dealers[n.upper()] = {'name': n.upper(), 'type': s(r[1]), 'location': s(r[2]), 'contact_no': s(r[3]), 'email': s(r[4]), 'contact_person': s(r[5]), 'market': s(r[6])}
+here = os.path.dirname(os.path.abspath(__file__))
+# dealer list of the Google Form, one name per line (kept with the migration data, not in git)
+form_list = os.path.join(out, 'form-dealers.txt')
+for n in (open(form_list).read().splitlines() if os.path.exists(form_list) else []):
+    if n.strip():
+        dealers.setdefault(n.strip().upper(), {'name': n.strip().upper()})
 for n, d in dealers_used.items():
     dealers.setdefault(n, {'name': n, 'type': d['type'], 'location': d['location']})
 json.dump(list(dealers.values()), open(os.path.join(out, 'dealers.json'), 'w'), ensure_ascii=False)
 masters['dream_client'] = {s(r[0]).upper() for r in wb['New DC Sheet'].iter_rows(min_row=2, values_only=True) if s(r[0])}
 json.dump({k: sorted(v) for k, v in masters.items()}, open(os.path.join(out, 'masters.json'), 'w'), ensure_ascii=False)
 
-# ---- sales tabs ----
-def dump(kind, tab, fn):
+# ---- sales tabs: every sheet column by letter (formula columns as the sheet calculated them) ----
+from openpyxl.utils import get_column_letter
+TABS = {'so': ('ORDER SHEET SO', 18, 'B', 'K'), 'open': ('OPEN ORDER', 20, 'E', 'O'), 'cutreel': ('CUT-REEL', 14, 'C', 'J'), 'cancel': ('CANCEL S0', 11, 'D', 'F')}
+DATECOLS = {'A'}
+for kind, (tab, ncol, must, amt) in TABS.items():
     out_rows = []
     for r in wb[tab].iter_rows(min_row=2, values_only=True):
-        x = fn(r)
-        if x and x.get('doc_date'):
-            out_rows.append(x)
-    json.dump(out_rows, open(os.path.join(out, f'sales-{kind}.json'), 'w'), ensure_ascii=False)
+        row = {}
+        for k in range(ncol):
+            L = get_column_letter(k + 1)
+            v = r[k] if k < len(r) else None
+            if L in DATECOLS:
+                v = day(v)
+            elif isinstance(v, (dt.date, dt.datetime)):
+                v = day(v)
+            elif isinstance(v, float) and v.is_integer() and L not in ('O', 'K', 'J', 'F', 'I', 'H'):
+                v = int(v)
+            elif isinstance(v, str):
+                v = v.strip() or None
+            row[L] = v
+        if row.get('A') and row.get(must) not in (None, ''):
+            out_rows.append(row)
+    json.dump(out_rows, open(os.path.join(out, f'sales-{kind}.json'), 'w'), ensure_ascii=False, default=str)
     stats[f'sales {kind} rows'] = len(out_rows)
-    stats[f'sales {kind} amount'] = round(sum(x.get('amount') or 0 for x in out_rows))
-
-dump('so', 'ORDER SHEET SO', lambda r: {'doc_date': day(r[0]), 'doc_no': s(r[1]), 'dealer': s(r[2]), 'consignee': s(r[5]), 'qty': num(r[9]), 'amount': num(r[10])} if s(r[1]) else None)
-dump('open', 'OPEN ORDER', lambda r: {'doc_date': day(r[0]), 'doc_no': s(r[2]) or s(r[1]), 'dealer': s(r[3]), 'consignee': s(r[4]), 'inward_qty': num(r[5]), 'dispatch_qty': num(r[10]), 'qty': num(r[13]), 'amount': num(r[14])} if s(r[4]) else None)
-dump('cutreel', 'CUT-REEL', lambda r: {'doc_date': day(r[0]), 'dealer': s(r[1]), 'consignee': s(r[2]), 'doc_no': s(r[3]), 'qty': num(r[7]), 'amount': num(r[9])} if s(r[2]) else None)
-dump('cancel', 'CANCEL S0', lambda r: {'doc_date': day(r[0]), 'doc_no': s(r[3]), 'qty': num(r[2]), 'amount': num(r[5]), 'item': s(r[4])} if s(r[3]) else None)
+    stats[f'sales {kind} amount'] = round(sum(float(x.get(amt) or 0) for x in out_rows if isinstance(x.get(amt), (int, float))))
 
 with open(os.path.join(out, 'report.txt'), 'w') as f:
     for k, v in sorted(stats.items()):

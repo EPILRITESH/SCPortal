@@ -8,7 +8,36 @@ import { api, auth, fmtDate } from '../api';
 import { FieldValue } from '../components/fields';
 import RecordForm from '../components/RecordForm';
 import StepModal from '../components/StepModal';
-import Step4Card from '../components/Step4Card';
+import { fmsCell, sheetDate } from '../components/fms/util';
+
+// The enquiry's row of the FMS - 31 CRR sheet (all columns N…BO) + the Step-3 follow-up history.
+function SheetRow({ id, version }) {
+  const { data: row } = useApi(`/fms/crr/${id}`, [id, version]);
+  const { data: meta } = useApi('/fms/meta', []);
+  if (!row || !meta) return <Card title="FMS - 31 CRR row"><Spinner /></Card>;
+  const groups = [...new Set(meta.columns.map((c) => c.group))].filter((g) => g !== 'ENQUIRY CAPTURE DATA');
+  return (
+    <>
+      {groups.map((g) => (
+        <Card key={g} title={g}>
+          <dl className="space-y-1 text-sm">
+            {meta.columns.filter((c) => c.group === g).map((c) => (
+              <div key={c.col} className="grid grid-cols-5 gap-2"><dt className="col-span-3 text-slate-500"><span className="mr-1 text-[10px] text-slate-400">{c.col}</span>{c.label}</dt><dd className="col-span-2 break-words font-medium">{fmsCell(c.col, row[c.col]) || '—'}</dd></div>
+            ))}
+          </dl>
+        </Card>
+      ))}
+      <Card title={`Follow up history (${row.followups.length})`} bodyClass="">
+        {!row.followups.length ? <Empty text="No follow up yet" /> : (
+          <table className="w-full text-sm"><thead><tr><th className="th">#</th><th className="th">Planned</th><th className="th">Done</th><th className="th">Next date</th><th className="th">Remark</th></tr></thead>
+            <tbody>{row.followups.map((f) => (
+              <tr key={f.id}><td className="td">{f.followup_no}</td><td className="td">{sheetDate(f.planned_at)}</td><td className="td">{sheetDate(f.done_at)}</td><td className="td">{sheetDate(f.next_date)}</td><td className="td">{f.remark}{f.user_name && <span className="text-xs text-slate-400"> · {f.user_name}</span>}</td></tr>
+            ))}</tbody></table>
+        )}
+      </Card>
+    </>
+  );
+}
 
 const DOT = {
   done: ['bg-emerald-500 text-white', Check], stopped: ['bg-rose-500 text-white', X], progress: ['bg-amber-400 text-white', Clock],
@@ -33,13 +62,13 @@ export default function RecordDetail() {
 
   const del = async () => {
     if (!window.confirm(`Delete ${r.code}? This cannot be undone.`)) return;
-    try { await api(`/records/${process}/${id}`, { method: 'DELETE' }); toast('Deleted'); nav(`/p/${process}`); } catch (e) { toast(e.message, 'error'); }
+    try { await api(`/records/${process}/${id}`, { method: 'DELETE' }); toast('Deleted'); nav('/fms'); } catch (e) { toast(e.message, 'error'); }
   };
   const linkField = (cp) => cp.fields.find((f) => f.type === 'record' && f.process === p.key)?.key;
 
   return (
     <>
-      <Link to={`/p/${process}`} className="mb-3 inline-flex items-center gap-1 text-sm text-slate-500 hover:text-slate-800"><ArrowLeft className="h-4 w-4" />{p.label}</Link>
+      <Link to="/fms" className="mb-3 inline-flex items-center gap-1 text-sm text-slate-500 hover:text-slate-800"><ArrowLeft className="h-4 w-4" />FMS-31 CRR</Link>
       <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
         <div>
           <div className="flex items-center gap-2"><h1 className="text-xl font-semibold text-slate-900">{r.code} · {r.title}</h1><StatusBadge value={r.status} /></div>
@@ -96,7 +125,7 @@ export default function RecordDetail() {
           ))}
         </div>
         <div className="space-y-4">
-          {process === 'crr' && <Step4Card id={r.id} version={ver} />}
+          {process === 'crr' && <SheetRow id={r.id} version={ver} />}
           <Card title="Details">
             <dl className="space-y-2 text-sm">
               {p.fields.map((f) => (

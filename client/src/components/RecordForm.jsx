@@ -34,7 +34,7 @@ export default function RecordForm({ proc, record, defaults = {}, onClose, onSav
   return (
     <Modal open wide onClose={onClose} title={record ? `Edit ${record.code}` : `New ${proc.noun}`}
       footer={<><Button variant="secondary" onClick={onClose}>Cancel</Button><Button onClick={save} loading={busy}>Save</Button></>}>
-      {[...new Set(proc.fields.map((fd) => fd.section || 1))].map((sec) => (
+      {[...new Set(proc.fields.filter((fd) => (fd.section || 1) < 3).map((fd) => fd.section || 1))].map((sec) => (
         <div key={sec} className="mb-4">
           {proc.fields.some((fd) => fd.section) && <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-indigo-700">{SECTIONS[sec] || `Section ${sec}`}</div>}
           <div className="grid gap-3 sm:grid-cols-2">

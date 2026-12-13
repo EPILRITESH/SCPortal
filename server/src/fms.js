@@ -52,6 +52,8 @@ export async function calendar() {
 export function addWorking(base, tat, cal) {
   const { startH, endH, isOff } = cal;
   const d = new Date(base);
+  // FMS-31: WORKDAY.INTL(date, 0, …) + 19:00 → the same date at the end of office hours, whatever the day
+  if (tat?.sameDay) { d.setUTCHours(endH, 0, 0, 0); return d; }
   const days = tat?.days ?? 0;
   const hours = tat?.hours;
   if (hours != null) {
@@ -86,9 +88,16 @@ export function addWorking(base, tat, cal) {
 export const parseRecord = (r) => (r ? { ...r, fields: JSON.parse(r.fields || '{}') } : r);
 
 export async function nextCode(proc) {
-  const rows = await all('SELECT code FROM records WHERE process=?', proc.key);
-  const max = rows.reduce((m, r) => Math.max(m, parseInt(String(r.code).split('-').pop(), 10) || 0), (proc.codeStart || 1) - 1);
-  return `${proc.codePrefix}-${max + 1}`;
+  // same series as the sheet: next number after the latest enquiry, 4 digits (… CRR-3124 → CRR-3125), after 10000 it starts again at 0001
+  const rows = await all('SELECT code FROM records WHERE process=? ORDER BY created_at DESC, id DESC', proc.key);
+  const used = new Set(rows.map((r) => r.code));
+  let n = rows.length ? parseInt(String(rows[0].code).split('-').pop(), 10) || 0 : (proc.codeStart || 1) - 1;
+  for (let i = 0; i < 20000; i++) {
+    n = n >= 10000 ? 1 : n + 1;
+    const code = `${proc.codePrefix}-${String(n).padStart(4, '0')}`;
+    if (!used.has(code)) return code;
+  }
+  throw new Error('No free enquiry number');
 }
 
 export function titleOf(proc, fields) {
@@ -206,10 +215,11 @@ export async function completeStep(instanceId, body, user) {
   if (!inst) throw httpError(404, 'Step not found');
   if (inst.state !== 'pending') throw httpError(400, `This step is already ${inst.state}`);
   const step = await stepByCode(inst.step_code);
-  let result = step.results.find((r) => r.value === value);
+  let result = step.results.find((r) => r.value === value && !r.hidden);
   if (!result) throw httpError(400, 'Choose a valid result');
-  // a field value can force another result (CRR: SCOT type NO → "Done – No Order", no Step-2)
-  const forced = step.results.find((r) => r.autoWhen && r !== result && Object.entries(r.autoWhen).every(([k, vals]) => vals.includes(data[k])));
+  // a value in the record can force another result (FMS-31: SCOT TYPE = NO → no Step-2)
+  const known = { ...parseRecord(await get('SELECT fields FROM records WHERE id=?', inst.record_id))?.fields, ...data };
+  const forced = step.results.find((r) => r.autoWhen && r !== result && Object.entries(r.autoWhen).every(([k, vals]) => vals.includes(known[k])));
   if (forced) { result = forced; value = forced.value; }
   if (result.set) data = { ...data, ...result.set };
   for (const k of result.requires || []) {
@@ -256,7 +266,7 @@ export async function completeStep(instanceId, body, user) {
   if (result.outcome && STOP.includes(result.outcome)) {
     const status = STATUS_FOR[result.outcome];
     await run(`UPDATE step_instances SET state='cancelled' WHERE record_id=? AND state='pending'`, rec.id);
-    await run('UPDATE records SET status=?, stage=?, closed_at=? WHERE id=?', status, result.outcome === 'close' ? value : `${status} at ${step.name}`, now(), rec.id);
+    await run('UPDATE records SET status=?, stage=?, closed_at=? WHERE id=?', status, result.outcome === 'close' ? result.stage || value : `${status} at ${step.name}`, now(), rec.id);
     return;
   }
   const nexts = await nextSteps(step, result);
@@ -365,4 +375,33 @@ export async function importRows(procKey, rows, user) {
     } catch (e) { errors.push({ row: i + 1, error: e.message }); }
   }
   return { created, errors };
+}
+
+/**
+ * FMS-31: SCOT TYPE (column R) is typed in the sheet at any time. Step-2 planned is
+ *   =IF(R="NO","",IF(O="","",…))  – so NO removes Step-2 (and Step-3), anything else brings it back.
+ */
+export async function syncScot(recordId, user) {
+  const rec = parseRecord(await get('SELECT * FROM records WHERE id=?', recordId));
+  if (!rec || rec.process !== 'crr') return;
+  const insts = Object.fromEntries((await all('SELECT * FROM step_instances WHERE record_id=?', rec.id)).map((i) => [i.step_code, i]));
+  const m1 = insts.M1;
+  if (!m1 || m1.state !== 'done') return;
+  if (rec.fields.scot_type === 'NO') {
+    const open = await run(`UPDATE step_instances SET state='cancelled' WHERE record_id=? AND state='pending'`, rec.id);
+    if (rec.status === 'Open' || open.changes) {
+      await run(`UPDATE records SET status='Closed', stage='SCOT TYPE: NO', closed_at=? WHERE id=?`, now(), rec.id);
+      await logActivity(rec.id, 'SCOT TYPE = NO', 'Step-2 not needed', user?.id);
+    }
+    return;
+  }
+  const l2 = insts.L2; const n3 = insts.N3;
+  let again = null;
+  if (!l2 || l2.state === 'cancelled') again = ['L2', m1.actual_at];
+  else if (l2.state === 'done' && n3?.state === 'cancelled') again = ['N3', l2.actual_at];
+  if (again) {
+    await activateStep(rec.id, await stepByCode(again[0]), parse(again[1]) || nowWall(), rec.fields);
+    await run(`UPDATE records SET status='Open', closed_at=NULL WHERE id=?`, rec.id);
+    await logActivity(rec.id, `SCOT TYPE = ${rec.fields.scot_type || '(blank)'}`, `${again[0] === 'L2' ? 'Step-2' : 'Step-3'} planned again`, user?.id);
+  }
 }

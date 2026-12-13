@@ -1,8 +1,8 @@
 // Dealer master (sheet: CLIENT DETAILS) – category and location of a new enquiry are filled from here.
 import { useState } from 'react';
 import { Plus, Pencil } from 'lucide-react';
-import { useApi, PageHeader, Card, Button, Spinner, Empty, Modal, Field, Select, Badge, ErrorBox, toast } from '../components/ui';
-import { api, auth } from '../api';
+import { useApi, PageHeader, Card, Button, Spinner, Empty, Modal, Field, Select, Badge, ErrorBox, toast } from '../ui';
+import { api, auth } from '../../api';
 
 const FIELDS = [['name', 'Dealer name'], ['type', 'Type / category'], ['location', 'Location'], ['contact_no', 'Contact no'], ['email', 'Email'], ['contact_person', 'Contact person']];
 
@@ -30,7 +30,7 @@ function DealerForm({ dealer, onClose, onSaved }) {
   );
 }
 
-export default function Dealers() {
+export default function ClientDetails() {
   const { data, loading, reload } = useApi('/dealers');
   const [q, setQ] = useState('');
   const [edit, setEdit] = useState(null);
@@ -39,7 +39,7 @@ export default function Dealers() {
   const rows = (data || []).filter((d) => !q || Object.values(d).some((v) => String(v ?? '').toLowerCase().includes(q.toLowerCase())));
   return (
     <>
-      <PageHeader title="Dealers" subtitle={`${data.length} dealers · the enquiry form takes category and location from here`}
+      <PageHeader title="CLIENT DETAILS" subtitle={`${data.length} dealers · the enquiry form takes category and location from here`}
         actions={can && <Button icon={Plus} onClick={() => setEdit({})}>New dealer</Button>} />
       <Card bodyClass="" title={<input className="input !w-72" placeholder="Search dealer, city, contact…" value={q} onChange={(e) => setQ(e.target.value)} />}>
         {!rows.length ? <Empty /> : (

@@ -1,101 +1,171 @@
-// SC Portal routes: Step-4 sales data, dealers, follow-up history, CRR reports, settings (targets / sale window).
+// FMS-31 CRR routes: the sheet tabs (FMS grid, ECS form list, Data log, sales tabs, CLIENT DETAILS),
+// inline editing of the manual columns, bulk upload, bottleneck reports.
 import { Router } from 'express';
 import config from '../../project.config.js';
 import { all, get, run, batch, now, setting, setSetting, httpError } from '../db.js';
 import { requireAuth, requireRole } from '../auth.js';
-import { KINDS, saveSalesRows, recomputeSales, salesSettings, keyOf, derive, fyInfo } from '../sales.js';
+import { KINDS, saveSalesRows, addSalesRow, updateSalesRow, listSalesRows, recomputeSales } from '../sales.js';
+import { FMS_COLUMNS, FMS_EDIT, SALES_TABS, stepColumns, sheetTotals, K } from '../sheet.js';
 import { fastImport } from '../importer.js';
-import { stepsOf } from '../fms.js';
+import { stepsOf, updateRecord, syncScot, parseRecord } from '../fms.js';
 
 const r = Router();
 r.use(requireAuth);
+const canEdit = requireRole('sc');
+
+r.get('/fms/meta', (req, res) => res.json({ columns: FMS_COLUMNS, edit: FMS_EDIT, sales: SALES_TABS }));
 
 // ---------------------------------------------------------------------------
-// Sales data (Step-4)
+// FMS - 31 CRR tab: every column A … BO, sheet row numbers kept
 // ---------------------------------------------------------------------------
-r.get('/sales/summary', async (req, res) => {
-  const counts = await all('SELECT kind, COUNT(*) n, MIN(doc_date) first, MAX(doc_date) last, SUM(amount) amount, MAX(created_at) uploaded FROM sales_rows GROUP BY kind');
-  const remark = await all('SELECT remark, COUNT(*) n, SUM(amount) amount FROM enquiry_sales GROUP BY remark');
-  res.json({ kinds: Object.entries(KINDS).map(([k, label]) => ({ kind: k, label, ...(counts.find((c) => c.kind === k) || { n: 0 }) })), remark, settings: await salesSettings() });
+async function totals() {
+  const order = await all(`SELECT r.id, json_extract(es.cols,'$.AU') AU, json_extract(es.cols,'$.AM') AM, json_extract(es.cols,'$.AN') AN, json_extract(es.cols,'$.FYW') FYW
+    FROM records r LEFT JOIN enquiry_sales es ON es.record_id=r.id WHERE r.process='crr' ORDER BY r.created_at, r.id`);
+  const w = new Map((await all(`SELECT json_extract(cols,'$.M') k, SUM(amount) a FROM sales_rows WHERE kind='so' GROUP BY 1`)).map((x) => [String(x.k || '').toUpperCase(), x.a]));
+  const m = new Map((await all(`SELECT json_extract(cols,'$.L') k, SUM(amount) a FROM sales_rows WHERE kind='so' GROUP BY 1`)).map((x) => [x.k, x.a]));
+  sheetTotals(order, { get: (k) => w.get(String(k || '').toUpperCase()) }, m);
+  return new Map(order.map((x, i) => [x.id, { row: i + 9, AV: x.AV, AY: x.AY, AZ: x.AZ }]));
+}
+
+function cellsOf(rec, insts, es, tot, dream, today) {
+  const f = rec.fields;
+  const st = stepColumns(insts, today);
+  const sc = es ? JSON.parse(es.cols || '{}') : {};
+  const ab = st.FU > 0 ? f.next_followup_date || '' : '';
+  return {
+    id: rec.id, row: tot?.row, code: rec.code, status: rec.status, stage: rec.stage, ids: st.ids, pending: st.pending,
+    A: rec.created_at, B: f.enquiry_date, C: rec.code, D: f.dealer, E: f.consignee, F: f.requirement, G: f.category, H: f.location, I: f.type,
+    J: f.quality, K: f.erf, L: f.lhb, M: f.source,
+    N: st.N, O: st.O, P: st.P, Q: st.Q, R: f.scot_type || '', S: f.runs || '', T: f.lead_assigned_to || '',
+    U: st.U, V: st.V, W: st.W, X: st.X, Y: st.Y, Z: st.Z, AA: st.AA, AB: ab, FU: st.FU, AC: ab ? 'PF' : (f.scot_type_3 || ''), AD: st.AD,
+    ...sc, AK: f.comment || '', AQ: dream.has(K(f.consignee)) ? 'YES' : '', AV: tot?.AV ?? '', AY: tot?.AY ?? '', AZ: tot?.AZ ?? '',
+    BA: f.only_s1_date || '', BL: f.last_order_date || '', BN: f.pi_followup_date || '', BO: f.c7d7_sales || '',
+  };
+}
+
+async function fmsRows(where, params, { limit, offset, order = 'DESC' }) {
+  const recs = (await all(`SELECT * FROM records WHERE ${where} ORDER BY created_at ${order === 'ASC' ? 'ASC' : 'DESC'}, id ${order === 'ASC' ? 'ASC' : 'DESC'} LIMIT ? OFFSET ?`, ...params, limit, offset)).map(parseRecord);
+  if (!recs.length) return [];
+  const ids = JSON.stringify(recs.map((x) => x.id));
+  const insts = await all('SELECT * FROM step_instances WHERE record_id IN (SELECT value FROM json_each(?))', ids);
+  const es = Object.fromEntries((await all('SELECT record_id, cols FROM enquiry_sales WHERE record_id IN (SELECT value FROM json_each(?))', ids)).map((x) => [x.record_id, x]));
+  const tot = await totals();
+  const dream = new Set((await all(`SELECT name FROM masters WHERE type='dream_client' AND active=1`)).map((x) => K(x.name)));
+  const by = {};
+  for (const i of insts) (by[i.record_id] ||= []).push(i);
+  const today = now();
+  return recs.map((x) => cellsOf(x, by[x.id], es[x.id], tot.get(x.id), dream, today));
+}
+
+r.get('/fms/crr', async (req, res) => {
+  const { status = 'all', q, month, from, to, page = 1, size = 100, order = 'DESC', step } = req.query;
+  const where = [`process='crr'`]; const p = [];
+  if (status === 'open') where.push(`status='Open'`);
+  if (status === 'closed') where.push(`status<>'Open'`);
+  if (month) { where.push(`substr(json_extract(fields,'$.enquiry_date'),1,7)=?`); p.push(month); }
+  if (from) { where.push(`json_extract(fields,'$.enquiry_date')>=?`); p.push(from); }
+  if (to) { where.push(`json_extract(fields,'$.enquiry_date')<=?`); p.push(to); }
+  if (q) { where.push(`(code LIKE ? OR fields LIKE ?)`); p.push(`%${q}%`, `%${q}%`); }
+  if (step) { where.push(`id IN (SELECT record_id FROM step_instances WHERE step_code=? AND state='pending')`); p.push(step); }
+  const total = (await get(`SELECT COUNT(*) n FROM records WHERE ${where.join(' AND ')}`, ...p)).n;
+  const n = size === 'all' ? 10000 : Math.min(+size || 100, 1000);
+  res.json({ total, page: +page, size: n, rows: await fmsRows(where.join(' AND '), p, { limit: n, offset: (Math.max(1, +page) - 1) * n, order }) });
 });
 
-r.get('/sales/rows', async (req, res) => {
-  const { kind = 'so', q, from, to, limit = 500 } = req.query;
-  const where = ['kind=?']; const p = [kind];
-  if (from) { where.push('doc_date>=?'); p.push(from); }
-  if (to) { where.push('doc_date<=?'); p.push(to); }
-  if (q) { where.push('(doc_no LIKE ? OR dealer LIKE ? OR consignee LIKE ?)'); p.push(`%${q}%`, `%${q}%`, `%${q}%`); }
-  res.json(await all(`SELECT * FROM sales_rows WHERE ${where.join(' AND ')} ORDER BY doc_date DESC, id DESC LIMIT ?`, ...p, Math.min(Number(limit) || 500, 5000)));
+r.get('/fms/crr/:id', async (req, res) => {
+  const row = (await fmsRows(`id=? AND process='crr'`, [Number(req.params.id)], { limit: 1, offset: 0 }))[0];
+  if (!row) throw httpError(404, 'Enquiry not found');
+  row.followups = await all('SELECT fu.*, u.name AS user_name FROM step_followups fu LEFT JOIN users u ON u.id=fu.user_id WHERE record_id=? ORDER BY followup_no', row.id);
+  res.json(row);
 });
 
-r.post('/sales/upload', requireRole('mis'), async (req, res) => {
-  const { kind, rows, mode, file } = req.body || {};
-  const out = await saveSalesRows(kind, rows, { mode, batchName: file || now() });
+/** Typing in a manual column of the sheet (SCOT TYPE, Runs, LEAD ASSIGNED TO, AK, BA, BL, BN, BO). */
+r.put('/fms/crr/:id/cell', canEdit, async (req, res) => {
+  const { col, value } = req.body || {};
+  const key = FMS_EDIT[col];
+  if (!key) throw httpError(400, 'This column is calculated – it cannot be typed');
+  const id = Number(req.params.id);
+  await updateRecord('crr', id, { [key]: value ?? '' }, req.user);
+  if (key === 'scot_type') await syncScot(id, req.user);
+  await recomputeSales([id]);
+  res.json((await fmsRows('id=?', [id], { limit: 1, offset: 0 }))[0]);
+});
+
+// ---------------------------------------------------------------------------
+// Data tab (step form responses): UID · Step-Code · Timestamp · Status · Next Follow up Date · Remark
+// ---------------------------------------------------------------------------
+r.get('/fms/data', async (req, res) => {
+  const { q, page = 1, size = 200 } = req.query;
+  const names = Object.fromEntries((await stepsOf('crr')).map((s) => [s.code, s.name]));
+  const like = q ? `%${q}%` : '%';
+  const rows = await all(`SELECT * FROM (
+      SELECT r.code uid, si.step_code step, si.actual_at ts, 'Done' status, NULL next_date, si.remark, u.name by_name FROM step_instances si JOIN records r ON r.id=si.record_id LEFT JOIN users u ON u.id=si.done_by
+        WHERE r.process='crr' AND si.state='done' AND si.actual_at IS NOT NULL
+      UNION ALL
+      SELECT r.code, 'FU', fu.done_at, 'Done', fu.next_date, fu.remark, u.name FROM step_followups fu JOIN records r ON r.id=fu.record_id LEFT JOIN users u ON u.id=fu.user_id
+    ) WHERE uid LIKE ? ORDER BY ts DESC LIMIT ? OFFSET ?`, like, Math.min(+size || 200, 2000), (Math.max(1, +page) - 1) * (+size || 200));
+  const total = (await get(`SELECT (SELECT COUNT(*) FROM step_instances si JOIN records r ON r.id=si.record_id WHERE r.process='crr' AND si.state='done' AND r.code LIKE ?)
+    + (SELECT COUNT(*) FROM step_followups fu JOIN records r ON r.id=fu.record_id WHERE r.code LIKE ?) n`, like, like)).n;
+  res.json({ total, rows: rows.map((x) => ({ ...x, step: x.step === 'FU' ? 'Step-4 (FOLLOW UP)' : names[x.step] || x.step })) });
+});
+
+// ---------------------------------------------------------------------------
+// Sales tabs: ORDER SHEET SO / OPEN ORDER / CUT-REEL / CANCEL S0
+// ---------------------------------------------------------------------------
+r.get('/fms/sales/:kind', async (req, res) => {
+  const { q, month, page = 1, size = 500 } = req.query;
+  const n = Math.min(+size || 500, 5000);
+  res.json(await listSalesRows(req.params.kind, { q, month, limit: n, offset: (Math.max(1, +page) - 1) * n }));
+});
+r.post('/fms/sales/:kind', canEdit, async (req, res) => {
+  const row = await addSalesRow(req.params.kind, req.body || {});
+  await recomputeSales();
+  res.json(row);
+});
+r.post('/fms/sales/:kind/bulk', canEdit, async (req, res) => {
+  const { rows, mode, file } = req.body || {};
+  const out = await saveSalesRows(req.params.kind, rows, { mode, batchName: file || `Upload ${now()}` });
   out.recomputed = (await recomputeSales()).updated;
   res.json(out);
 });
-
-r.post('/sales/recompute', requireRole('mis'), async (req, res) => res.json(await recomputeSales()));
-
-r.delete('/sales/rows', requireRole(), async (req, res) => {
-  const { kind, batch: b } = req.query;
-  if (!KINDS[kind]) throw httpError(400, 'Choose a data type');
-  const x = b ? await run('DELETE FROM sales_rows WHERE kind=? AND batch=?', kind, b) : await run('DELETE FROM sales_rows WHERE kind=?', kind);
+r.put('/fms/sales/:kind/:id', canEdit, async (req, res) => {
+  const row = await updateSalesRow(req.params.kind, Number(req.params.id), req.body || {});
   await recomputeSales();
-  res.json({ deleted: x.changes });
+  res.json(row);
 });
-
-r.get('/sales/batches', async (req, res) => res.json(await all('SELECT kind, batch, COUNT(*) n, MIN(doc_date) first, MAX(doc_date) last, MAX(created_at) uploaded FROM sales_rows GROUP BY kind, batch ORDER BY uploaded DESC LIMIT 100')));
-
-r.get('/sales/settings', async (req, res) => res.json({ ...(await salesSettings()), targets: await targets() }));
-r.put('/sales/settings', requireRole(), async (req, res) => {
-  const b = req.body || {};
-  if (b.windowDays != null) { const n = Number(b.windowDays); if (!(n >= 1 && n <= 60)) throw httpError(400, 'Window: 1 to 60 days'); await setSetting('sales_window_days', n); }
-  if (b.windowStart) { if (!['enquiry', 'week'].includes(b.windowStart)) throw httpError(400, 'Window start: enquiry or week'); await setSetting('sales_window_start', b.windowStart); }
-  if (b.targets) await setSetting('targets', JSON.stringify({ ...(await targets()), ...b.targets }));
-  if (b.windowDays != null || b.windowStart) await recomputeSales();
+r.delete('/fms/sales/:kind/:id', requireRole(), async (req, res) => {
+  await run('DELETE FROM sales_rows WHERE id=? AND kind=?', Number(req.params.id), req.params.kind);
+  await recomputeSales();
   res.json({ ok: true });
 });
-async function targets() {
-  const s = await setting('targets');
-  return { ...config.targets, ...(s ? JSON.parse(s) : {}) };
-}
-
-/** Step-4 card of one enquiry: calculated values + the sales lines that matched. */
-r.get('/enquiry/:id/step4', async (req, res) => {
-  const rec = await get(`SELECT id, fields FROM records WHERE id=? AND process='crr'`, req.params.id);
-  if (!rec) throw httpError(404, 'Enquiry not found');
-  const f = JSON.parse(rec.fields || '{}');
-  let s = await get('SELECT * FROM enquiry_sales WHERE record_id=?', rec.id);
-  if (!s) { await recomputeSales([rec.id]); s = await get('SELECT * FROM enquiry_sales WHERE record_id=?', rec.id); }
-  const lines = s ? await all(`SELECT * FROM sales_rows WHERE kind<>'cancel' AND consignee_key=? AND doc_date BETWEEN ? AND ? ORDER BY doc_date`, keyOf(f.consignee), s.window_from, s.window_to) : [];
-  const cancels = s?.so_numbers ? await all(`SELECT * FROM sales_rows WHERE kind='cancel' AND doc_no IN (SELECT value FROM json_each(?))`, JSON.stringify(s.so_numbers.split(', '))) : [];
-  const followups = await all('SELECT fu.*, u.name AS user_name FROM step_followups fu LEFT JOIN users u ON u.id=fu.user_id WHERE record_id=? ORDER BY step_code, followup_no', rec.id);
-  const dealer = f.dealer ? await get('SELECT * FROM dealers WHERE name=?', f.dealer) : null;
-  res.json({ sales: s, lines, cancels, followups, derived: derive(f), dealer });
-});
+r.post('/fms/recompute', canEdit, async (req, res) => res.json(await recomputeSales()));
+r.get('/fms/sales-summary', async (req, res) => res.json({
+  kinds: (await all('SELECT kind, COUNT(*) n, MAX(doc_date) last FROM sales_rows GROUP BY kind')).map((x) => ({ ...x, title: KINDS[x.kind] })),
+  remark: await all('SELECT remark, COUNT(*) n, SUM(amount) amount FROM enquiry_sales GROUP BY remark'),
+}));
 
 // ---------------------------------------------------------------------------
-// Dealers (CLIENT DETAILS) – also feeds the "dealer" drop-down
+// CLIENT DETAILS (dealers) – also feeds the DEALER NAME list of the form
 // ---------------------------------------------------------------------------
 const DEALER_COLS = ['name', 'type', 'location', 'contact_no', 'email', 'contact_person', 'market', 'dream', 'active'];
 r.get('/dealers', async (req, res) => res.json(await all('SELECT * FROM dealers ORDER BY name')));
-r.post('/dealers', requireRole('sc'), async (req, res) => {
+r.post('/dealers', canEdit, async (req, res) => {
   const list = Array.isArray(req.body?.rows) ? req.body.rows : [req.body || {}];
   const stmts = [];
   for (const d of list) {
     const name = String(d.name || '').trim().toUpperCase();
     if (!name) continue;
     const v = DEALER_COLS.map((k) => (k === 'name' ? name : k === 'dream' ? (d.dream ? 1 : 0) : k === 'active' ? (d.active === 0 || d.active === false ? 0 : 1) : d[k] != null && d[k] !== '' ? String(d[k]).trim() : null));
+    // a later row without details does not wipe details already saved
     stmts.push([`INSERT INTO dealers(${DEALER_COLS.join(',')}, created_at) VALUES(${DEALER_COLS.map(() => '?').join(',')},?)
-      ON CONFLICT(name) DO UPDATE SET ${DEALER_COLS.filter((k) => k !== 'name').map((k) => `${k}=excluded.${k}`).join(',')}`, ...v, now()]);
+      ON CONFLICT(name) DO UPDATE SET ${DEALER_COLS.filter((k) => !['name', 'dream', 'active'].includes(k)).map((k) => `${k}=COALESCE(excluded.${k}, ${k})`).join(',')}, active=excluded.active`, ...v, now()]);
     stmts.push(['INSERT INTO masters(type, name, active) VALUES(?,?,?) ON CONFLICT(type, name) DO UPDATE SET active=excluded.active', 'dealer', name, v[8]]);
   }
   if (!stmts.length) throw httpError(400, 'Dealer name is required');
   await batch(stmts);
   res.json({ saved: stmts.length / 2 });
 });
-r.put('/dealers/:id', requireRole('sc'), async (req, res) => {
+r.put('/dealers/:id', canEdit, async (req, res) => {
   const d = await get('SELECT * FROM dealers WHERE id=?', req.params.id);
   if (!d) throw httpError(404, 'Dealer not found');
   const b = req.body || {};
@@ -105,7 +175,7 @@ r.put('/dealers/:id', requireRole('sc'), async (req, res) => {
 });
 
 // ---------------------------------------------------------------------------
-// Sheet migration for CRR (bulk, keeps codes, steps and follow-up history)
+// Sheet migration
 // ---------------------------------------------------------------------------
 r.post('/import-crr', requireRole(), async (req, res) => {
   const rows = req.body?.rows;
@@ -113,65 +183,60 @@ r.post('/import-crr', requireRole(), async (req, res) => {
   if (rows.length > 1000) throw httpError(400, 'Send at most 1000 rows per call');
   res.json(await fastImport('crr', rows));
 });
+/** Remove every enquiry, step and sales row before a fresh import of the sheet (admin only). */
+r.post('/import-crr/reset', requireRole(), async (req, res) => {
+  if (req.body?.confirm !== 'DELETE ALL CRR DATA') throw httpError(400, 'Confirmation text missing');
+  for (const sql of [`DELETE FROM step_instances WHERE record_id IN (SELECT id FROM records WHERE process='crr')`, 'DELETE FROM step_followups', 'DELETE FROM enquiry_sales',
+    `DELETE FROM activity WHERE record_id IN (SELECT id FROM records WHERE process='crr')`, `DELETE FROM records WHERE process='crr'`, 'DELETE FROM sales_rows']) await run(sql);
+  res.json({ ok: true });
+});
 
 // ---------------------------------------------------------------------------
-// CRR reports (old BOTTLENECK tabs + Looker pages)
+// BOTTLENECK tab (old BOTTLENECK sheets + Looker pages)
 // ---------------------------------------------------------------------------
+async function targets() {
+  const s = await setting('targets');
+  return { ...config.targets, ...(s ? JSON.parse(s) : {}) };
+}
+r.get('/fms/targets', async (req, res) => res.json(await targets()));
+r.put('/fms/targets', requireRole(), async (req, res) => { await setSetting('targets', JSON.stringify({ ...(await targets()), ...(req.body || {}) })); res.json({ ok: true }); });
+
 r.get('/reports/crr', async (req, res) => {
   const today = now().slice(0, 10);
   const fy = Number(today.slice(5, 7)) >= 4 ? Number(today.slice(0, 4)) : Number(today.slice(0, 4)) - 1;
   const from = req.query.from || `${fy}-04-01`;
   const to = req.query.to || `${fy + 1}-03-31`;
-  const recs = await all(`SELECT r.id, r.code, r.status, r.stage, r.fields, es.amount, es.net_amount, es.remark, es.so_qty, es.so_date
-    FROM records r LEFT JOIN enquiry_sales es ON es.record_id=r.id
+  const recs = await all(`SELECT r.id, r.status, r.fields, es.amount, es.remark, es.cols FROM records r LEFT JOIN enquiry_sales es ON es.record_id=r.id
     WHERE r.process='crr' AND json_extract(r.fields,'$.enquiry_date') BETWEEN ? AND ?`, from, to);
-  const insts = await all(`SELECT si.record_id, si.step_code, si.planned_at, si.actual_at, si.state, si.result, si.follow_ups FROM step_instances si
-    JOIN records r ON r.id=si.record_id WHERE r.process='crr' AND json_extract(r.fields,'$.enquiry_date') BETWEEN ? AND ?`, from, to);
+  const insts = await all(`SELECT si.record_id, si.step_code, si.state, si.follow_ups FROM step_instances si JOIN records r ON r.id=si.record_id
+    WHERE r.process='crr' AND json_extract(r.fields,'$.enquiry_date') BETWEEN ? AND ?`, from, to);
   const by = {};
   for (const i of insts) (by[i.record_id] ||= {})[i.step_code] = i;
-  const tg = await targets();
-  const months = {};
-  const scot = {}; const persons = {}; const dealers = {}; const sources = {};
-  const weekly = {};
+  const months = {}; const scot = {}; const persons = {}; const dealers = {}; const sources = {}; const weekly = {};
+  const pct = (a, b) => (b ? Math.round((a / b) * 1000) / 10 : 0);
   for (const x of recs) {
-    const f = JSON.parse(x.fields || '{}');
-    const d = derive(f);
-    const s = by[x.id] || {};
-    const m = (months[d.month] ||= { month: d.month, enquiries: 0, meetings: 0, assigned: 0, negotiations: 0, sales: 0, amount: 0, followups: 0 });
-    m.enquiries++;
-    if (s.M1?.state === 'done') m.meetings++;
-    if (s.L2?.state === 'done') m.assigned++;
-    if (s.N3?.state === 'done') m.negotiations++;
-    m.followups += s.N3?.follow_ups || 0;
+    const f = JSON.parse(x.fields || '{}'); const c = JSON.parse(x.cols || '{}'); const s = by[x.id] || {};
+    const month = String(f.enquiry_date).slice(0, 7);
+    const m = (months[month] ||= { month, enquiries: 0, meetings: 0, assigned: 0, negotiations: 0, sales: 0, amount: 0, followups: 0 });
     const sale = x.remark === 'SALE DONE';
-    if (sale) { m.sales++; m.amount += x.amount || 0; }
-    const k = d.scot_final || '(not met)';
-    (scot[k] ||= { scot: k, n: 0, sales: 0 }).n++;
-    if (sale) scot[k].sales++;
-    const p = f.lead_assigned_to || '(not assigned)';
+    m.enquiries++; if (s.M1?.state === 'done') m.meetings++; if (s.L2?.state === 'done') m.assigned++; if (s.N3?.state === 'done') m.negotiations++;
+    m.followups += s.N3?.follow_ups || 0; if (sale) { m.sales++; m.amount += x.amount || 0; }
+    const k = f.scot_type || '(blank)';
+    (scot[k] ||= { scot: k, n: 0, sales: 0 }).n++; if (sale) scot[k].sales++;
+    const p = c.AR || f.lead_assigned_to || '(blank)';
     const pp = (persons[p] ||= { person: p, leads: 0, negotiated: 0, sales: 0, amount: 0, pending: 0 });
-    pp.leads++; if (s.N3?.state === 'done') pp.negotiated++; if (s.N3?.state === 'pending') pp.pending++;
-    if (sale) { pp.sales++; pp.amount += x.amount || 0; }
-    const dl = f.dealer || '-';
-    const dd = (dealers[dl] ||= { dealer: dl, enquiries: 0, sales: 0, amount: 0 });
+    pp.leads++; if (s.N3?.state === 'done') pp.negotiated++; if (s.N3?.state === 'pending') pp.pending++; if (sale) { pp.sales++; pp.amount += x.amount || 0; }
+    const dd = (dealers[f.dealer || '-'] ||= { dealer: f.dealer || '-', enquiries: 0, sales: 0, amount: 0 });
     dd.enquiries++; if (sale) { dd.sales++; dd.amount += x.amount || 0; }
-    const src = f.source || '-';
-    (sources[src] ||= { source: src, n: 0, sales: 0 }).n++;
-    if (sale) sources[src].sales++;
-    const w = (weekly[d.fy_week] ||= { week: d.fy_week, range: d.week_range, enquiries: 0, sales: 0, amount: 0 });
+    (sources[f.source || '-'] ||= { source: f.source || '-', n: 0, sales: 0 }).n++; if (sale) sources[f.source || '-'].sales++;
+    const w = (weekly[c.AM || '-'] ||= { week: c.AM || '-', range: c.AL || '', enquiries: 0, sales: 0, amount: 0 });
     w.enquiries++; if (sale) { w.sales++; w.amount += x.amount || 0; }
   }
   const total = recs.length;
-  const pct = (a, b) => (b ? Math.round((a / b) * 1000) / 10 : 0);
   res.json({
-    from, to, targets: tg,
-    totals: {
-      enquiries: total,
-      sales: recs.filter((x) => x.remark === 'SALE DONE').length,
-      amount: recs.reduce((s, x) => s + (x.remark === 'SALE DONE' ? x.amount || 0 : 0), 0),
-      open: recs.filter((x) => x.status === 'Open').length,
-      np_pct: pct(recs.filter((x) => (JSON.parse(x.fields).scot_type || '') === 'NP').length, total),
-    },
+    from, to, targets: await targets(),
+    totals: { enquiries: total, sales: recs.filter((x) => x.remark === 'SALE DONE').length, amount: recs.reduce((s, x) => s + (x.remark === 'SALE DONE' ? x.amount || 0 : 0), 0),
+      open: recs.filter((x) => x.status === 'Open').length, np_pct: pct(recs.filter((x) => JSON.parse(x.fields).scot_type === 'NP').length, total) },
     months: Object.values(months).sort((a, b) => a.month.localeCompare(b.month)),
     scot: Object.values(scot).sort((a, b) => b.n - a.n).map((s) => ({ ...s, pct: pct(s.n, total) })),
     persons: Object.values(persons).sort((a, b) => b.leads - a.leads),
@@ -179,17 +244,6 @@ r.get('/reports/crr', async (req, res) => {
     sources: Object.values(sources).sort((a, b) => b.n - a.n),
     weeks: Object.values(weekly).sort((a, b) => b.week.localeCompare(a.week)),
   });
-});
-
-/** Rescue list: enquiries whose waiting step is overdue, oldest first (sheet: rescue sheets). */
-r.get('/reports/crr/overdue', async (req, res) => {
-  const steps = Object.fromEntries((await stepsOf('crr')).map((s) => [s.code, s]));
-  const rows = await all(`SELECT si.id, si.step_code, si.planned_at, si.follow_ups, r.id record_id, r.code, r.title, r.fields FROM step_instances si
-    JOIN records r ON r.id=si.record_id WHERE r.process='crr' AND si.state='pending' AND si.planned_at < ? ORDER BY si.planned_at LIMIT 1000`, now());
-  res.json(rows.map((x) => {
-    const f = JSON.parse(x.fields || '{}');
-    return { ...x, fields: undefined, step: steps[x.step_code]?.name, dealer: f.dealer, consignee: f.consignee, lead: f.lead_assigned_to, scot: f.scot_type, enquiry_date: f.enquiry_date, ...fyInfo(f.enquiry_date) };
-  }));
 });
 
 export default r;

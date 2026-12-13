@@ -5,6 +5,7 @@ import { Router } from 'express';
 import config from '../../project.config.js';
 import { all, setting } from '../db.js';
 import { stepsOf } from '../fms.js';
+import { SALES_TABS } from '../sheet.js';
 
 const r = Router();
 const MAX = 45000; // Google Sheets: 50,000 characters per cell
@@ -46,8 +47,11 @@ export async function backupTabs() {
     rows: (await all('SELECT * FROM step_followups ORDER BY record_id, step_code, followup_no')).map((x) => [codeOf[x.record_id], x.step_code, x.followup_no, x.planned_at, x.done_at, x.next_date, x.result, x.remark, users[x.user_id] || ''].map(cell)) };
   tabs['Step-4 Sales (calculated)'] = { columns: ['Code', 'Window from', 'Window to', 'SO qty', 'SO amount', 'SO numbers', 'First sale date', 'Open order amt', 'Cut-reel amt', 'Cancel amt', 'Amount', 'Net amount', 'Remark', 'Source'],
     rows: (await all('SELECT * FROM enquiry_sales ORDER BY record_id')).map((x) => [codeOf[x.record_id], x.window_from, x.window_to, x.so_qty, x.so_amount, x.so_numbers, x.so_date, x.open_amount, x.cutreel_amount, x.cancel_amount, x.amount, x.net_amount, x.remark, x.source].map(cell)) };
-  tabs['Sales Data'] = { columns: ['Type', 'Doc no', 'Date', 'Dealer', 'Consignee', 'Qty', 'Amount', 'Inward qty', 'Dispatch qty', 'Upload'],
-    rows: (await all('SELECT * FROM sales_rows ORDER BY kind, doc_date, id')).map((x) => [x.kind, x.doc_no, x.doc_date, x.dealer, x.consignee, x.qty, x.amount, x.inward_qty, x.dispatch_qty, x.batch].map(cell)) };
+  // ORDER SHEET SO / OPEN ORDER / CUT-REEL / CANCEL S0 – every sheet column (typed + formula)
+  for (const [kind, t] of Object.entries(SALES_TABS)) {
+    tabs[t.title] = { columns: t.cols.map((c) => c.label),
+      rows: (await all('SELECT cols FROM sales_rows WHERE kind=? ORDER BY doc_date, id', kind)).map((x) => { const c = JSON.parse(x.cols || '{}'); return t.cols.map((d) => cell(c[d.col])); }) };
+  }
   tabs.Dealers = { columns: ['Dealer', 'Type', 'Location', 'Contact no', 'Email', 'Contact person', 'Local/Export', 'Dream client', 'Active'],
     rows: (await all('SELECT * FROM dealers ORDER BY name')).map((x) => [x.name, x.type, x.location, x.contact_no, x.email, x.contact_person, x.market, x.dream, x.active].map(cell)) };
   tabs.Holidays = { columns: ['Date', 'Name'], rows: (await all('SELECT * FROM holidays ORDER BY date')).map((h) => [h.date, h.name]) };

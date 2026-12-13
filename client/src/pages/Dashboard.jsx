@@ -49,7 +49,7 @@ export default function Dashboard() {
           </table>
         </Card>
         <div className="space-y-4 xl:col-span-2">
-          <Card title="Doer MIS – work done on time">
+          <Card title="Doer performance – work done on time">
             {!data.mis.length ? <Empty text="No work done in these dates" /> : data.mis.map((m) => (
               <div key={m.doer} className="mb-2 flex items-center gap-3 text-sm">
                 <div className="w-32 truncate">{m.doer}</div>

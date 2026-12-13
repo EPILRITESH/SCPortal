@@ -20,6 +20,9 @@ async function api(method, p, body) {
 
 token = (await api('POST', '/api/auth/login', { login: process.env.PORTAL_LOGIN || 'admin', password: process.env.PORTAL_PASSWORD })).token;
 
+// start clean: removes the CRR enquiries, steps and sales rows already in the portal
+if (process.env.RESET === '1') console.log('reset', await api('POST', '/api/import-crr/reset', { confirm: 'DELETE ALL CRR DATA' }));
+
 const masters = read('masters.json');
 for (const [type, names] of Object.entries(masters)) await api('POST', '/api/masters', { type, names });
 console.log('masters', Object.fromEntries(Object.entries(masters).map(([k, v]) => [k, v.length])));
@@ -38,6 +41,7 @@ console.log(`\nenquiries created ${created}, errors ${errors.length}`, errors.sl
 
 for (const kind of ['so', 'open', 'cutreel', 'cancel']) {
   const rows = read(`sales-${kind}.json`);
-  console.log(kind, await api('POST', '/api/sales/upload', { kind, rows, mode: 'replace', file: `Sheet migration ${kind}` }));
+  const x = await api('POST', `/api/fms/sales/${kind}/bulk`, { rows, mode: 'replace', file: 'Google Sheet migration' });
+  console.log(kind, { received: x.received, added: x.added, errors: x.error_count, first: x.errors[0] });
 }
 console.log('done');

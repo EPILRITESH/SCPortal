@@ -6,13 +6,10 @@ import Layout from './components/Layout';
 import Login from './pages/Login';
 import Dashboard from './pages/Dashboard';
 import Looker from './pages/Looker';
-import Records from './pages/Records';
 import RecordDetail from './pages/RecordDetail';
 import Settings from './pages/Settings';
 import Guide from './pages/Guide';
-import SalesData from './pages/SalesData';
-import Reports from './pages/Reports';
-import Dealers from './pages/Dealers';
+import Fms31 from './pages/Fms31';
 
 function Private({ children }) {
   return auth.token ? children : <Navigate to="/login" replace />;
@@ -27,12 +24,13 @@ export default function App() {
         <Route element={<Private><Layout /></Private>}>
           <Route index element={<Dashboard />} />
           <Route path="looker" element={<Looker />} />
-          <Route path="p/:process" element={<Records />} />
+          <Route path="p/:process" element={<Navigate to="/fms" replace />} />
           <Route path="p/:process/:id" element={<RecordDetail />} />
           <Route path="guide" element={<Guide />} />
-          <Route path="sales" element={<SalesData />} />
-          <Route path="reports" element={<Reports />} />
-          <Route path="dealers" element={<Dealers />} />
+          <Route path="fms" element={<Fms31 />} />
+          <Route path="sales" element={<Navigate to="/fms?tab=so" replace />} />
+          <Route path="reports" element={<Navigate to="/fms?tab=bottleneck" replace />} />
+          <Route path="dealers" element={<Navigate to="/fms?tab=client" replace />} />
           <Route path="settings" element={auth.user?.role === 'admin' ? <Settings /> : <Navigate to="/" />} />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />

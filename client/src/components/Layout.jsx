@@ -1,13 +1,13 @@
 // App shell: dark-green sidebar (built from the processes in project.config.js) + page area.
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { LayoutDashboard, ListChecks, Settings, BookOpen, LogOut, Menu, X, IndianRupee, BarChart3, Building2 } from 'lucide-react';
+import { LayoutDashboard, ListChecks, Settings, BookOpen, LogOut, Menu, X, Table2 } from 'lucide-react';
 import { api, auth } from '../api';
 import { useConfig, Icon } from '../config';
 import ChangePassword from './ChangePassword';
 
 export default function Layout() {
-  const { app, roles, processes } = useConfig();
+  const { app, roles } = useConfig();
   const [open, setOpen] = useState(false);
   const [due, setDue] = useState(0);
   const [user, setUser] = useState(auth.user);
@@ -21,13 +21,8 @@ export default function Layout() {
 
   const NAV = [
     { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
-    { to: '/looker', label: 'Looker – My Tasks', icon: ListChecks, badge: due },
-    { section: 'Processes (FMS)' },
-    ...processes.map((p) => ({ to: `/p/${p.key}`, label: p.label, iconName: p.icon })),
-    { to: '/sales', label: 'Sales Data (Step-4)', icon: IndianRupee },
-    { section: 'MIS' },
-    { to: '/reports', label: 'Reports', icon: BarChart3 },
-    { to: '/dealers', label: 'Dealers', icon: Building2 },
+    { to: '/looker', label: 'Looker', icon: ListChecks, badge: due },
+    { to: '/fms', label: 'FMS-31 CRR', icon: Table2 },
     { section: 'Help' },
     { to: '/guide', label: 'Process Guide', icon: BookOpen },
     ...(user?.role === 'admin' ? [{ to: '/settings', label: 'Settings', icon: Settings }] : []),

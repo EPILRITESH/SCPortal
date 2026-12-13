@@ -1,8 +1,8 @@
 // CRR reports – replaces the BOTTLENECK tabs and the Looker Studio pages of FMS-31.
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { useApi, PageHeader, Card, Stat, Spinner, Tabs, Field, Empty } from '../components/ui';
-import { fmtDate, inr } from '../api';
+import { useApi, PageHeader, Card, Stat, Spinner, Tabs, Field, Empty } from '../ui';
+import { fmtDate, inr } from '../../api';
 
 const lakh = (n) => (n ? `₹${(n / 1e5).toLocaleString('en-IN', { maximumFractionDigits: 1 })} L` : '—');
 const MONTH = (m) => new Date(`${m}-01T00:00:00`).toLocaleString('en-IN', { month: 'short', year: '2-digit' });
@@ -31,7 +31,7 @@ function Table({ cols, rows }) {
   );
 }
 
-export default function Reports() {
+export default function Bottleneck() {
   const [range, setRange] = useState({ from: '', to: '' });
   const qs = new URLSearchParams(Object.entries(range).filter(([, v]) => v)).toString();
   const { data, loading } = useApi(`/reports/crr?${qs}`, [qs]);
@@ -43,7 +43,7 @@ export default function Reports() {
 
   return (
     <>
-      <PageHeader title="CRR Reports" subtitle={`${fmtDate(data.from, false)} – ${fmtDate(data.to, false)} · by enquiry date`}
+      <PageHeader title="BOTTLENECK" subtitle={`${fmtDate(data.from, false)} – ${fmtDate(data.to, false)} · by enquiry date`}
         actions={<div className="flex gap-2">
           <Field label="From"><input type="date" className="input" value={range.from} onChange={(e) => setRange((r) => ({ ...r, from: e.target.value }))} /></Field>
           <Field label="To"><input type="date" className="input" value={range.to} onChange={(e) => setRange((r) => ({ ...r, to: e.target.value }))} /></Field>

@@ -30,20 +30,20 @@ export default function StepModal({ task, onClose, onDone }) {
   };
 
   return (
-    <Modal open onClose={onClose} title={`Step ${s.no} · ${s.name}`}
+    <Modal open onClose={onClose} title={s.name || `Step ${s.no}`}
       footer={<><Button variant="secondary" onClick={onClose}>Cancel</Button><Button onClick={save} loading={busy} disabled={!result}>Save</Button></>}>
       <div className="mb-4 rounded-lg bg-slate-50 px-3 py-2 text-sm">
         <div className="font-medium text-slate-800">{task.code} · {task.title}</div>
-        <div className="text-xs text-slate-500">Planned {fmtDate(task.planned_at)}{s.how ? ` · ${s.how}` : ''}</div>
+        <div className="text-xs text-slate-500">Planned {fmtDate(task.planned_at)}{task.follow_ups > 0 ? ` · Follow ups so far: ${task.follow_ups}` : ''}</div>
       </div>
       <div className="label">Result</div>
       <div className="mb-4 flex flex-wrap gap-2">
-        {s.results.map((r) => (
+        {s.results.filter((r) => !r.hidden).map((r) => (
           <button key={r.value} onClick={() => setResult(r.value)}
             className={`rounded-lg border-2 px-3 py-1.5 text-sm font-medium transition ${result === r.value ? TONE[r.color] || TONE.slate : 'border-slate-200 text-slate-600 hover:border-slate-300'}`}>{r.value}</button>
         ))}
       </div>
-      {(s.fields || []).map((f) => (
+      {(s.fields || []).filter(() => s.code !== 'N3' || result === 'Next Follow Up').map((f) => (
         <Field key={f.key} className="mb-3" label={`${f.label}${chosen?.requires?.includes(f.key) ? ' *' : ''}`}>
           <FieldInput field={f} value={data[f.key]} masters={masters} onChange={(v) => setData((d) => ({ ...d, [f.key]: v }))} />
         </Field>
