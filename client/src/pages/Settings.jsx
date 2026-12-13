@@ -136,21 +136,45 @@ function Steps() {
 
 function Backup() {
   const [k, setK] = useState(null);
+  const { data: info, reload } = useApi('/backup/info', []);
+  const [edit, setEdit] = useState(null);
   const load = async (rotate) => {
-    if (rotate && !window.confirm('Make a new key? The old key stops working – paste the new one into the Apps Script.')) return;
-    setK(await api(`/backup/key${rotate ? '?rotate=1' : ''}`));
+    if (rotate && !window.confirm('Make a new key? The old key stops working – put the new one in the backup job (Script properties → BACKUP_KEY).')) return;
+    setK(await api(`/backup/key${rotate ? '?rotate=1' : ''}`)); reload();
   };
+  const saveLinks = async () => { await api('/backup/info', { method: 'PUT', body: edit }); setEdit(null); reload(); toast('Saved'); };
+  const last = info?.last;
   return (
-    <Card title="Daily Google Sheet backup">
+    <Card title="Daily backup (separate from the FMS-31 Google Sheet)">
+      {info && (
+        <div className="mb-4 grid gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm sm:grid-cols-2">
+          <div><span className="label">Backup sheet (latest copy, one tab per table)</span>
+            {info.sheet_url ? <a className="link break-all" href={info.sheet_url} target="_blank" rel="noreferrer">EPIL SC Portal – Backup (live)</a> : <span className="text-slate-400">not set</span>}</div>
+          <div><span className="label">Backup folder (daily .xlsx copies, 60 days)</span>
+            {info.folder_url ? <a className="link break-all" href={info.folder_url} target="_blank" rel="noreferrer">EPIL SC Portal – Backup</a> : <span className="text-slate-400">not set</span>}</div>
+          <div><span className="label">Last backup</span>
+            {last ? <span className={Date.now() - new Date(last.at) > 30 * 3600e3 ? 'font-semibold text-rose-700' : 'font-semibold text-emerald-700'}>
+              {new Date(last.at).toLocaleString('en-IN')} · {last.tables} tabs · {last.rows.toLocaleString('en-IN')} rows{Date.now() - new Date(last.at) > 30 * 3600e3 ? ' – more than a day old, check the backup job' : ''}</span>
+              : <span className="font-semibold text-rose-700">Never – the backup job is not running yet</span>}</div>
+          <div><span className="label">Schedule</span>Daily at {info.hour}:00 IST · mail to {info.emails.join(', ')}</div>
+          <div className="sm:col-span-2">{!edit ? <button className="text-xs text-slate-500 underline" onClick={() => setEdit({ sheet_url: info.sheet_url, folder_url: info.folder_url })}>Change links</button> : (
+            <div className="grid gap-2 sm:grid-cols-2">
+              <input className="input" placeholder="Backup sheet link" value={edit.sheet_url} onChange={(e) => setEdit({ ...edit, sheet_url: e.target.value })} />
+              <input className="input" placeholder="Backup folder link" value={edit.folder_url} onChange={(e) => setEdit({ ...edit, folder_url: e.target.value })} />
+              <div className="flex gap-2"><Button size="sm" onClick={saveLinks}>Save</Button><Button size="sm" variant="secondary" onClick={() => setEdit(null)}>Cancel</Button></div>
+            </div>)}</div>
+        </div>
+      )}
       <ol className="mb-4 list-decimal space-y-1 pl-5 text-sm text-slate-600">
-        <li>Create a Google Sheet → Extensions → Apps Script → paste <code>backup/google-apps-script.gs</code>.</li>
-        <li>Fill PORTAL_URL and BACKUP_KEY (below), then run <b>setup</b> once and allow access.</li>
-        <li>Every day at the set hour the sheet is refreshed, a dated .xlsx copy is kept for 60 days and an email is sent.</li>
+        <li>Open <b>script.google.com</b> → New project (a separate project, not inside the FMS sheet) → paste <code>backup/google-apps-script.gs</code>.</li>
+        <li>Fill BACKUP_SHEET_ID and COPIES_FOLDER_ID (from the links above).</li>
+        <li>Project Settings → Script properties → add <b>BACKUP_KEY</b> with the key below. The key is never written in the script file.</li>
+        <li>Run <b>setup</b> once and allow access, then run <b>runBackup</b> once to test. After that it runs by itself every day.</li>
+        <li>The job refuses to write into the FMS-31 CRR sheet, so the working sheet can never be overwritten.</li>
       </ol>
       {!k ? <Button icon={KeyRound} onClick={() => load(false)}>Show backup key</Button> : (
         <div className="space-y-2 text-sm">
           <div><span className="label">Backup key (keep private)</span><code className="block break-all rounded bg-slate-100 p-2">{k.key}</code></div>
-          <div className="text-slate-500">Emails: {k.emails.join(', ')} · daily at {k.hour}:00</div>
           <Button variant="secondary" icon={RefreshCw} onClick={() => load(true)}>Make a new key</Button>
         </div>
       )}

@@ -44,4 +44,10 @@ npm run deploy
 ```
 
 ## Backup
-`backup/google-apps-script.gs` in a Google Sheet + Settings → Backup key in the portal. Every table (enquiries, steps, follow-ups, sales, dealers, users without passwords) is written daily.
+A separate, standalone Google Apps Script job (`backup/google-apps-script.gs`, created at script.google.com – not inside any sheet)
+pulls `/api/backup/export` every day at 7 PM IST and writes it to a **dedicated backup file**, never to the FMS-31 CRR sheet:
+- Drive folder "EPIL SC Portal – Backup" → sheet "EPIL SC Portal – Backup (live)" (latest copy, one tab per table + Backup Log)
+- sub-folder "Daily copies" → `EPIL SC Portal Backup YYYY-MM-DD.xlsx`, kept 60 days
+The backup key lives in the job's Script properties (BACKUP_KEY), never in the file or git. The job refuses to write into
+the FMS sheet. Settings → Backup shows the links and when the last backup ran (red if older than a day).
+Cloudflare D1 also keeps its own 30-day point-in-time history (Time Travel) of the portal database.

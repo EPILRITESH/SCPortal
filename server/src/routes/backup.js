@@ -1,9 +1,9 @@
-// Daily Google Sheet backup. The Apps Script in the backup sheet (backup/google-apps-script.gs) calls
-// GET /api/backup/export with header X-Backup-Key every day and writes each tab.
+// Daily backup. The standalone Apps Script job (backup/google-apps-script.gs) calls GET /api/backup/export
+// with header X-Backup-Key every day and writes each tab into the separate backup sheet (never the FMS sheet).
 // Passwords, secrets and uploaded file bytes are never exported.
 import { Router } from 'express';
 import config from '../../project.config.js';
-import { all, setting } from '../db.js';
+import { all, setting, setSetting } from '../db.js';
 import { stepsOf } from '../fms.js';
 import { SALES_TABS } from '../sheet.js';
 
@@ -61,7 +61,11 @@ export async function backupTabs() {
 r.get('/backup/export', async (req, res) => {
   const key = await setting('backup_key', '');
   if (!key || req.headers['x-backup-key'] !== key) return res.status(401).json({ error: 'Invalid backup key' });
-  res.json({ app: config.app.name, generated_at: new Date().toISOString(), emails: config.backup.emails, tables: await backupTabs() });
+  const tables = await backupTabs();
+  const at = new Date().toISOString();
+  // remembered so Settings → Backup can show when the backup job last took the data
+  await setSetting('backup_last', JSON.stringify({ at, tables: Object.keys(tables).length, rows: Object.values(tables).reduce((n, t) => n + t.rows.length, 0) }));
+  res.json({ app: config.app.name, generated_at: at, emails: config.backup.emails, tables });
 });
 
 export default r;

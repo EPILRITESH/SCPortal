@@ -93,5 +93,15 @@ r.get('/backup/key', requireRole(), async (req, res) => {
   if (!key || req.query.rotate === '1') { key = crypto.randomBytes(24).toString('base64url'); await setSetting('backup_key', key); }
   res.json({ key, emails: config.backup.emails, hour: config.backup.hour });
 });
+// where the backup goes + when it last ran (no key in this answer)
+r.get('/backup/info', requireRole(), async (req, res) => res.json({
+  emails: config.backup.emails, hour: config.backup.hour, has_key: !!(await setting('backup_key')),
+  sheet_url: await setting('backup_sheet_url', ''), folder_url: await setting('backup_folder_url', ''),
+  last: JSON.parse((await setting('backup_last')) || 'null'),
+}));
+r.put('/backup/info', requireRole(), async (req, res) => {
+  for (const k of ['sheet_url', 'folder_url']) if (typeof req.body?.[k] === 'string') await setSetting(`backup_${k}`, req.body[k].trim());
+  res.json({ ok: true });
+});
 
 export default r;
