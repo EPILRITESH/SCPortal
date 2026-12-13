@@ -1,0 +1,12 @@
+node_modules
+client/dist
+server/data
+server/uploads
+server/.env
+.wrangler
+backups
+
+# sheet migration output (customer data)
+migration-data/
+.env
+.dev.vars
