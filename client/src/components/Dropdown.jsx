@@ -9,7 +9,7 @@ import { ChevronDown, ChevronLeft, ChevronRight, Search, Check, X } from 'lucide
 const norm = (o) => (typeof o === 'string' || typeof o === 'number' ? { value: String(o), label: String(o) } : { ...o, value: String(o.value) });
 
 /** floating panel under the button; stays on screen, closes on outside click / Esc */
-function usePopup() {
+function usePopup(over = false, alignRight = false) {
   const [open, setOpen] = useState(false);
   const btn = useRef(null);
   const pop = useRef(null);
@@ -20,15 +20,16 @@ function usePopup() {
       const r = btn.current.getBoundingClientRect();
       const w = Math.max(r.width, pop.current?.offsetWidth || 0);
       const h = pop.current?.offsetHeight || 300;
-      const top = r.bottom + 4 + h > window.innerHeight && r.top - 4 - h > 0 ? r.top - 4 - h : r.bottom + 4;
-      setPos({ top, left: Math.max(4, Math.min(r.left, window.innerWidth - w - 8)), minWidth: r.width });
+      const top = over ? Math.max(4, Math.min(r.top, window.innerHeight - h - 8)) : r.bottom + 4 + h > window.innerHeight && r.top - 4 - h > 0 ? r.top - 4 - h : r.bottom + 4;
+      const left = alignRight ? r.right - w : r.left;
+      setPos({ top, left: Math.max(4, Math.min(left, window.innerWidth - w - 8)), minWidth: r.width });
     };
     place();
     const t = requestAnimationFrame(place);
     window.addEventListener('resize', place);
     window.addEventListener('scroll', place, true);
     return () => { cancelAnimationFrame(t); window.removeEventListener('resize', place); window.removeEventListener('scroll', place, true); };
-  }, [open]);
+  }, [open, over, alignRight]);
   useEffect(() => {
     if (!open) return;
     const down = (e) => { if (!btn.current?.contains(e.target) && !pop.current?.contains(e.target)) setOpen(false); };
@@ -96,9 +97,9 @@ export function Dropdown({ value, onChange, options = [], placeholder = '— sel
   );
 }
 
-/** Looker filter: label button; ticked values (empty = all); counts = { value: number } */
+/** Looker filter: label button; ticked values (empty = all); counts = { value: number }. The list opens over the button. */
 export function MultiDropdown({ label, values, onChange, options, counts = {}, className = '' }) {
-  const { open, setOpen, btn, panel } = usePopup();
+  const { open, setOpen, btn, panel } = usePopup(true);
   const [q, setQ] = useState('');
   const opts = options.map(norm);
   const all = !values.length;
@@ -110,32 +111,34 @@ export function MultiDropdown({ label, values, onChange, options, counts = {}, c
     onChange(next.length === opts.length ? [] : next);
   };
   const text = all ? label : values.length === 1 ? opts.find((o) => o.value === values[0])?.label || values[0] : `${label} (${values.length})`;
+  const box = (on) => <span className="grid h-[16px] w-[16px] shrink-0 place-items-center">{on ? <Check className="h-[15px] w-[15px] stroke-[2.5] text-[#333]" /> : <span className="h-[12px] w-[12px] rounded-[2px] border border-[#555]" />}</span>;
   return (
     <>
-      <button type="button" ref={btn} onClick={() => setOpen(!open)}
-        className={`ls-box flex h-[38px] w-52 items-center justify-between gap-2 px-3 text-[12px] font-medium uppercase ${open ? 'bg-[#76b852]' : ''} ${!all ? 'ring-2 ring-indigo-600/60' : ''} ${className}`}>
-        <span className="truncate">{text}</span><ChevronDown className="h-3.5 w-3.5 shrink-0" />
+      <button type="button" ref={btn} onClick={() => setOpen(!open)} className={`lk-box lk-filter ${!all ? 'lk-on' : ''} ${className}`}>
+        <span className="truncate">{text}</span><span className="lk-caret">▾</span>
       </button>
       {panel(
-        <div className="w-72">
-          <div className="flex items-center gap-2 border-b border-slate-400/50 px-3 py-2 font-semibold">
-            <button type="button" onClick={() => onChange(all ? ['__none__'] : [])} className="grid h-4 w-4 place-items-center rounded-sm border border-slate-700 bg-white">{all && <Check className="h-3 w-3" />}</button>
-            <span className="flex-1 truncate uppercase">{label}</span><span className="text-xs">Record Count</span>
+        <div className="lk-pop w-[300px]">
+          <div className="lk-pop-head">
+            <button type="button" onClick={() => onChange(all ? ['__none__'] : [])}>{box(all)}</button>
+            <button type="button" className="flex-1 truncate text-left" onClick={() => setOpen(false)}>{label}</button>
+            <span className="lk-pop-rc">Record Count</span>
           </div>
-          <SearchBox value={q} onChange={setQ} />
-          <div className="max-h-72 overflow-y-auto py-1">
+          <div className="lk-pop-search"><Search className="h-[14px] w-[14px]" />
+            <input autoFocus placeholder="Type to search" value={q} onChange={(e) => setQ(e.target.value)} /></div>
+          <div className="lk-pop-list">
             {shown.map((o) => (
-              <div key={o.value} className="group flex items-center gap-2 px-3 py-1.5 hover:bg-[#b9bce8]">
-                <button type="button" onClick={() => toggle(o.value)} className="grid h-4 w-4 shrink-0 place-items-center rounded-sm border border-slate-700 bg-white">{isOn(o.value) && <Check className="h-3 w-3" />}</button>
-                <button type="button" onClick={() => toggle(o.value)} className="flex-1 truncate text-left text-[12px] uppercase" title={o.label}>{o.label}</button>
-                <button type="button" onClick={() => onChange([o.value])} className="hidden rounded bg-slate-300 px-2 py-0.5 text-[10px] font-semibold group-hover:block">ONLY</button>
-                <span className="w-8 text-right text-[12px] group-hover:hidden">{counts[o.value] ?? ''}</span>
+              <div key={o.value} className="lk-pop-item group">
+                <button type="button" onClick={() => toggle(o.value)}>{box(isOn(o.value))}</button>
+                <button type="button" onClick={() => toggle(o.value)} className="lk-pop-name truncate text-left uppercase" title={o.label}>{o.label}</button><span className="flex-1" />
+                <button type="button" onClick={() => onChange([o.value])} className="lk-only hidden group-hover:block">ONLY</button>
+                <span className="w-9 text-right group-hover:hidden">{counts[o.value] ?? ''}</span>
               </div>
             ))}
-            {!shown.length && <div className="px-3 py-2 text-slate-600">No match</div>}
+            {!shown.length && <div className="px-4 py-2">No match</div>}
           </div>
-          {!all && <button type="button" className="flex w-full items-center justify-center gap-1 border-t border-slate-400/50 py-1.5 text-xs font-semibold hover:bg-[#b9bce8]" onClick={() => { onChange([]); setOpen(false); }}><X className="h-3 w-3" />Reset</button>}
         </div>,
+        '!rounded-none !border-0 !bg-transparent !shadow-[0_2px_8px_rgba(0,0,0,.35)]',
       )}
     </>
   );
@@ -156,19 +159,20 @@ function Calendar({ title, month, setMonth, value, onPick, from, to }) {
     <div className="w-56">
       <div className="mb-1 text-center text-xs font-semibold">{title}</div>
       <div className="mb-1 flex items-center justify-between">
-        <span className="text-xs font-semibold">{MON[month.getMonth()]} {month.getFullYear()}</span>
-        <span className="flex"><button type="button" className="rounded p-0.5 hover:bg-[#b9bce8]" onClick={() => go(-1)}><ChevronLeft className="h-4 w-4" /></button>
-          <button type="button" className="rounded p-0.5 hover:bg-[#b9bce8]" onClick={() => go(1)}><ChevronRight className="h-4 w-4" /></button></span>
+        <span className="text-[11px] font-medium text-[#444]">{MON[month.getMonth()]} {month.getFullYear()} ▾</span>
+        <span className="flex"><button type="button" className="rounded p-0.5 hover:bg-black/10" onClick={() => go(-1)}><ChevronLeft className="h-4 w-4" /></button>
+          <button type="button" className="rounded p-0.5 hover:bg-black/10" onClick={() => go(1)}><ChevronRight className="h-4 w-4" /></button></span>
       </div>
       <div className="grid grid-cols-7 text-center text-[11px]">
-        {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((d, i) => <div key={i} className="py-0.5 text-slate-600">{d}</div>)}
+        {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((d, i) => <div key={i} className="border-b border-slate-200 py-0.5 text-[9px] text-slate-500">{d}</div>)}
+        <div className="col-span-7 py-1 text-left text-[10px] text-slate-500">{MON[month.getMonth()]}</div>
         {cells.map((d, i) => {
           if (!d) return <div key={i} />;
           const s = ymd(new Date(month.getFullYear(), month.getMonth(), d));
           const inRange = from && to && s >= from && s <= to;
           return (
             <button type="button" key={i} onClick={() => onPick(s)}
-              className={`m-0.5 rounded-full py-0.5 ${s === value ? 'bg-indigo-700 font-semibold text-white' : inRange ? 'bg-[#b9bce8]' : 'hover:bg-[#b9bce8]'} ${s === today && s !== value ? 'ring-1 ring-slate-700' : ''}`}>{d}</button>
+              className={`m-0.5 rounded-full py-0.5 ${s === value ? 'bg-[#3949ab] font-semibold text-white' : inRange ? 'bg-[#c5c8ec]' : 'hover:bg-black/10'} ${s === today && s !== value ? 'ring-1 ring-slate-700' : ''}`}>{d}</button>
           );
         })}
       </div>
@@ -176,40 +180,51 @@ function Calendar({ title, month, setMonth, value, onPick, from, to }) {
   );
 }
 
-/** from / to are 'YYYY-MM-DD' or ''; onChange(from, to) */
+/** from / to are 'YYYY-MM-DD' or ''; onChange(from, to) – Looker "Select date range" */
 export function DateRange({ from, to, onChange, label = 'Select date range', className = '' }) {
-  const { open, setOpen, btn, panel } = usePopup();
+  const { open, setOpen, btn, panel } = usePopup(false, true);
   const [a, setA] = useState(from);
   const [b, setB] = useState(to);
   const [ma, setMa] = useState(new Date());
   const [mb, setMb] = useState(new Date());
+  const [mode, setMode] = useState('auto');
   useEffect(() => {
     if (!open) return;
-    setA(from); setB(to);
+    setA(from); setB(to); setMode(from || to ? 'custom' : 'auto');
     setMa(from ? new Date(`${from}T00:00`) : new Date()); setMb(to ? new Date(`${to}T00:00`) : new Date());
   }, [open, from, to]);
-  const preset = (n) => { const e = new Date(); const s = new Date(); s.setDate(s.getDate() - n + 1); setA(ymd(s)); setB(ymd(e)); };
+  const preset = (m) => {
+    setMode(m);
+    const e = new Date(); const s0 = new Date();
+    if (m === 'auto') { setA(''); setB(''); return; }
+    if (m === 'today') { /* same day */ } else if (m === 'yesterday') { s0.setDate(s0.getDate() - 1); e.setDate(e.getDate() - 1); }
+    else if (m === '7') s0.setDate(s0.getDate() - 6); else if (m === '30') s0.setDate(s0.getDate() - 29);
+    else if (m === 'month') s0.setDate(1); else return;
+    setA(ymd(s0)); setB(ymd(e)); setMa(new Date(s0)); setMb(new Date(e));
+  };
   return (
     <>
-      <button type="button" ref={btn} onClick={() => setOpen(!open)}
-        className={`ls-box flex h-[38px] min-w-[9.5rem] items-center justify-between gap-3 px-3 text-[12px] ${from || to ? 'ring-2 ring-indigo-600/60' : ''} ${className}`}>
-        <span>{from || to ? `${show(from) || '…'} – ${show(to) || '…'}` : label}</span><ChevronDown className="h-3.5 w-3.5" />
+      <button type="button" ref={btn} onClick={() => setOpen(!open)} className={`lk-box lk-date ${from || to ? 'lk-on' : ''} ${className}`}>
+        <span className="truncate">{from || to ? `${show(from) || '…'} - ${show(to) || '…'}` : label}</span><span className="lk-caret">▾</span>
       </button>
       {panel(
-        <div className="p-3">
-          <div className="mb-3 flex flex-wrap gap-1 text-[11px]">
-            {[['Today', 1], ['Last 7 days', 7], ['Last 30 days', 30]].map(([t, n]) => <button type="button" key={t} className="rounded border border-slate-500 bg-white/60 px-2 py-0.5 hover:bg-white" onClick={() => preset(n)}>{t}</button>)}
-            <button type="button" className="rounded border border-slate-500 bg-white/60 px-2 py-0.5 hover:bg-white" onClick={() => { setA(''); setB(''); }}>Auto date range (all)</button>
+        <div className="lk-cal w-[460px] text-[11px]">
+          <div className="lk-cal-head">
+            <select className="lk-cal-auto" value={mode} onChange={(e) => preset(e.target.value)}>
+              <option value="auto">Auto date range</option><option value="custom">Custom</option><option value="today">Today</option>
+              <option value="yesterday">Yesterday</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="month">This month</option>
+            </select>
           </div>
-          <div className="flex gap-4">
-            <Calendar title="Start Date" month={ma} setMonth={setMa} value={a} from={a} to={b} onPick={(s) => { setA(s); if (b && s > b) setB(s); }} />
-            <Calendar title="End Date" month={mb} setMonth={setMb} value={b} from={a} to={b} onPick={(s) => { setB(s); if (a && s < a) setA(s); }} />
+          <div className="flex gap-6 px-4 pt-2">
+            <Calendar title="Start Date" month={ma} setMonth={setMa} value={a} from={a} to={b} onPick={(s1) => { setMode('custom'); setA(s1); if (b && s1 > b) setB(s1); }} />
+            <Calendar title="End Date" month={mb} setMonth={setMb} value={b} from={a} to={b} onPick={(s1) => { setMode('custom'); setB(s1); if (a && s1 < a) setA(s1); }} />
           </div>
-          <div className="mt-3 flex justify-end gap-2">
-            <button type="button" className="rounded px-3 py-1 text-xs font-semibold hover:bg-[#b9bce8]" onClick={() => setOpen(false)}>Cancel</button>
-            <button type="button" className="rounded-full bg-slate-200 px-4 py-1 text-xs font-semibold hover:bg-white" onClick={() => { onChange(a, b); setOpen(false); }}>Apply</button>
+          <div className="flex justify-end gap-2 px-3 pb-3 pt-2">
+            <button type="button" className="rounded px-3 py-1 font-medium hover:bg-black/5" onClick={() => setOpen(false)}>Cancel</button>
+            <button type="button" className="rounded-full bg-[#e0e0e0] px-4 py-1 font-medium hover:bg-white" onClick={() => { onChange(a, b); setOpen(false); }}>Apply</button>
           </div>
         </div>,
+        '!rounded-[3px] !border-0 !bg-white !shadow-[0_2px_10px_rgba(0,0,0,.35)]',
       )}
     </>
   );

@@ -1,9 +1,10 @@
-// Looker – same as the "FMS-31 (CRR VER: 3)" Looker Studio report: every pending step whose planned date has come,
-// with the "Click Here" form (Step-1 Done / Step-2 Done / Step-3 Done or Next Follow Up date).
+// Looker – exact copy of the "FMS-31 (CRR VER: 3)" Looker Studio report (same canvas, positions, sizes and colours):
+// every pending step whose planned date has come, with the "Click Here" form
+// (Step-1 Done / Step-2 Done / Step-3 Done or Next Follow Up date).
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ChevronLeft, ChevronRight, ArrowUp, ArrowDown } from 'lucide-react';
-import { useApi, Spinner } from '../components/ui';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { useApi } from '../components/ui';
 import { MultiDropdown, DateRange } from '../components/Dropdown';
 import StepModal from '../components/StepModal';
 
@@ -19,11 +20,13 @@ const lookerDate = (s) => {
   return `${MON[m - 1]} ${dd}, ${y}, ${hh % 12 || 12}:${mi}:${se} ${hh < 12 ? 'AM' : 'PM'}`;
 };
 const fyTitle = () => { const d = new Date(); const y = d.getMonth() >= 3 ? d.getFullYear() : d.getFullYear() - 1; return `${y}-${y + 1}`; };
-const COLS = [['planned_at', 'Planned'], ['code', 'ENQUIRY NO.'], ['stepName', 'Step'], ['dealer', 'DEALER NAME'], ['consignee', 'CONSIGNEE NAME'],
-  ['erf', 'ERF'], ['lhb', 'LHB'], ['lead', 'LEAD ASSIGNED TO']];
+// column, header, width (px) – widths measured from the report
+const COLS = [['planned_at', 'Planned', 128], ['code', 'ENQUIRY NO.', 72], ['stepName', 'Step', 210], ['dealer', 'DEALER NAME', 200], ['consignee', 'CONSIGNEE NAME', 214],
+  ['erf', 'ERF', 44], ['lhb', 'LHB', 84], ['lead', 'LEAD ASSIGNED TO', 92]];
+const PAGE = 100;
 
 export default function Looker() {
-  const { data, loading, reload } = useApi('/tasks?when=due&scope=all&process=crr', []);
+  const { data, reload } = useApi('/tasks?when=due&scope=all&process=crr', []);
   const [range, setRange] = useState(['', '']);
   const [f, setF] = useState({ dealer: [], consignee: [], lead: [], stepName: [] });
   const [sort, setSort] = useState(['planned_at', 1]);
@@ -48,57 +51,61 @@ export default function Looker() {
     return { options: Object.keys(c).sort((a, b) => c[b] - c[a] || a.localeCompare(b)), counts: c };
   };
   useEffect(() => { setPage(1); }, [range, f, sort]);
-  const shown = rows.slice((page - 1) * 100, page * 100);
-  const head = (k, label) => (
-    <th key={k} className="cursor-pointer select-none hover:bg-[#303f9f]" onClick={() => setSort([k, sort[0] === k ? -sort[1] : 1])}>
-      <span className="inline-flex items-center gap-1">{label}{sort[0] === k && (sort[1] > 0 ? <ArrowUp className="h-3 w-3" /> : <ArrowDown className="h-3 w-3" />)}</span>
-    </th>
-  );
+  const shown = rows.slice((page - 1) * PAGE, page * PAGE);
+  const at = (left, top, width, height) => ({ position: 'absolute', left, top, width, height });
 
   return (
-    <div className="ls-page">
-      <div className="mb-6 grid grid-cols-[auto_1fr_auto] items-start gap-6">
-        <div className="text-center">
-          <div className="mb-1 text-[15px] font-bold tracking-tight">TOTAL ENQUIRY NO.</div>
-          <div className="ls-count min-w-[7.5rem]">{rows.length}</div>
-        </div>
-        <div className="flex justify-center pt-2"><h1 className="ls-title">FMS-31 (CRR VER: 3) {fyTitle()}</h1></div>
-        <div className="pt-2"><DateRange from={range[0]} to={range[1]} onChange={(a, b) => setRange([a, b])} /></div>
-      </div>
-      <div className="mb-6 flex flex-wrap gap-6">
-        <MultiDropdown label="DEALER NAME" values={f.dealer} onChange={(v) => setF({ ...f, dealer: v })} {...optsOf('dealer')} />
-        <MultiDropdown label="CONSIGNEE NAME" values={f.consignee} onChange={(v) => setF({ ...f, consignee: v })} {...optsOf('consignee')} />
-        <MultiDropdown label="LEAD ASSIGNED TO" values={f.lead} onChange={(v) => setF({ ...f, lead: v })} {...optsOf('lead')} />
-        <MultiDropdown label="Step" values={f.stepName} onChange={(v) => setF({ ...f, stepName: v })} {...optsOf('stepName')} />
-      </div>
-      {loading && !data ? <Spinner /> : (
-        <div className="max-h-[62vh] overflow-auto border border-slate-300">
-          <table className="ls-table">
-            <thead><tr><th className="w-10" />{COLS.map(([k, l]) => head(k, l))}<th>Click Here</th></tr></thead>
+    <div className="overflow-x-auto pb-2">
+      <div className="lk-canvas">
+        {/* TOTAL ENQUIRY NO. */}
+        <div className="lk-count-label" style={{ ...at(32, 8), textAlign: 'center', width: 180 }}>TOTAL ENQUIRY NO.</div>
+        <div className="lk-count" style={at(22, 34, 198, 34)}>{data ? rows.length : ''}</div>
+        {/* title */}
+        <div className="lk-title" style={at(264, 26, 616, 44)}>FMS-31 (CRR VER: 3) {fyTitle()}</div>
+        {/* date range */}
+        <div style={at(970, 20, 200, 50)}><DateRange className="h-full w-full" from={range[0]} to={range[1]} onChange={(a, b) => setRange([a, b])} /></div>
+        {/* filters */}
+        <div style={at(22, 126, 200, 44)}><MultiDropdown className="h-full w-full" label="DEALER NAME" values={f.dealer} onChange={(v) => setF({ ...f, dealer: v })} {...optsOf('dealer')} /></div>
+        <div style={at(266, 126, 200, 44)}><MultiDropdown className="h-full w-full" label="CONSIGNEE NAME" values={f.consignee} onChange={(v) => setF({ ...f, consignee: v })} {...optsOf('consignee')} /></div>
+        <div style={at(508, 126, 200, 44)}><MultiDropdown className="h-full w-full" label="LEAD ASSIGNED TO" values={f.lead} onChange={(v) => setF({ ...f, lead: v })} {...optsOf('lead')} /></div>
+        <div style={at(772, 126, 224, 44)}><MultiDropdown className="h-full w-full" label="Step" values={f.stepName} onChange={(v) => setF({ ...f, stepName: v })} {...optsOf('stepName')} /></div>
+        {/* table */}
+        <div className="lk-table-wrap" style={at(18, 226, 1170, 574)}>
+          <table className="lk-table">
+            <colgroup><col style={{ width: 42 }} />{COLS.map(([k, , w]) => <col key={k} style={{ width: w }} />)}<col style={{ width: 84 }} /></colgroup>
+            <thead><tr>
+              <th />
+              {COLS.map(([k, l]) => (
+                <th key={k} onClick={() => setSort([k, sort[0] === k ? -sort[1] : 1])}>{l}{sort[0] === k && <span className="ml-1 text-[9px]">{sort[1] > 0 ? '▲' : '▼'}</span>}</th>
+              ))}
+              <th style={{ cursor: 'default' }}>Click Here</th>
+            </tr></thead>
             <tbody>
               {shown.map((t, i) => (
                 <tr key={t.id}>
-                  <td className="!text-left">{(page - 1) * 100 + i + 1}.</td>
-                  <td className="whitespace-nowrap">{lookerDate(t.planned_at)}</td>
-                  <td><Link className="hover:underline" to={`/p/crr/${t.record_id}`}>{t.code}</Link></td>
-                  <td className="whitespace-nowrap">{t.stepName}{t.follow_ups > 0 && <span className="ml-1 text-[10px] text-slate-600" title="Follow ups done">({t.follow_ups})</span>}</td>
-                  <td className="max-w-[14rem] truncate uppercase" title={t.dealer}>{t.dealer}</td>
-                  <td className="max-w-[14rem] truncate uppercase" title={t.consignee}>{t.consignee}</td>
-                  <td>{t.erf}</td><td>{t.lhb}</td><td>{t.fields.lead_assigned_to}</td>
-                  <td><button className="font-medium text-black underline hover:text-indigo-700" onClick={() => setTask({ ...t, title: `${t.fields.consignee || ''} – ${t.fields.dealer || ''}` })}>Click Here</button></td>
+                  <td style={{ textAlign: 'left' }}>{(page - 1) * PAGE + i + 1}.</td>
+                  <td title={lookerDate(t.planned_at)} style={{ textTransform: 'none' }}>{lookerDate(t.planned_at)}</td>
+                  <td><Link to={`/p/crr/${t.record_id}`} className="hover:underline">{t.code}</Link></td>
+                  <td title={t.follow_ups ? `Follow ups done: ${t.follow_ups}` : ''}>{t.stepName}</td>
+                  <td title={t.dealer}>{t.dealer}</td>
+                  <td title={t.consignee}>{t.consignee}</td>
+                  <td>{t.erf}</td><td>{t.lhb}</td><td>{t.fields.lead_assigned_to || 'null'}</td>
+                  <td><button className="lk-link" onClick={() => setTask({ ...t, title: `${t.fields.consignee || ''} – ${t.fields.dealer || ''}` })}>Click Here</button></td>
                 </tr>
               ))}
-              {!shown.length && <tr><td colSpan={10} className="!py-8 text-slate-500">No data</td></tr>}
+              {data && !shown.length && <tr><td colSpan={10} style={{ textTransform: 'none' }}>No data</td></tr>}
+              {!data && <tr><td colSpan={10} style={{ textTransform: 'none' }}>Loading…</td></tr>}
             </tbody>
           </table>
         </div>
-      )}
-      <div className="mt-2 flex items-center justify-end gap-3 text-[12px] text-slate-700">
-        <span>{rows.length ? (page - 1) * 100 + 1 : 0} - {Math.min(page * 100, rows.length)} / {rows.length}</span>
-        <button disabled={page <= 1} onClick={() => setPage(page - 1)} className="rounded p-1 hover:bg-slate-100 disabled:opacity-30"><ChevronLeft className="h-4 w-4" /></button>
-        <button disabled={page * 100 >= rows.length} onClick={() => setPage(page + 1)} className="rounded p-1 hover:bg-slate-100 disabled:opacity-30"><ChevronRight className="h-4 w-4" /></button>
+        {/* pager */}
+        <div className="lk-pager" style={{ right: 26, top: 808 }}>
+          <span>{rows.length ? (page - 1) * PAGE + 1 : 0} - {Math.min(page * PAGE, rows.length)} / {rows.length}</span>
+          <button disabled={page <= 1} onClick={() => setPage(page - 1)} className="disabled:opacity-30"><ChevronLeft className="h-4 w-4" /></button>
+          <button disabled={page * PAGE >= rows.length} onClick={() => setPage(page + 1)} className="disabled:opacity-30"><ChevronRight className="h-4 w-4" /></button>
+        </div>
       </div>
-      <div className="mt-6 text-[10px] text-slate-500">Data Last Updated: {loadedAt.toLocaleDateString('en-GB')} {loadedAt.toLocaleTimeString('en-US')}</div>
+      <div className="lk-footer">Data Last Updated: {loadedAt.toLocaleDateString('en-GB')} {loadedAt.toLocaleTimeString('en-US')}</div>
       {task && <StepModal task={task} onClose={() => setTask(null)} onDone={reload} />}
     </div>
   );
