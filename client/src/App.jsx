@@ -4,7 +4,6 @@ import { ConfigProvider } from './config';
 import { Toaster } from './components/ui';
 import Layout from './components/Layout';
 import Login from './pages/Login';
-import Dashboard from './pages/Dashboard';
 import Looker from './pages/Looker';
 import Deck from './pages/Deck';
 import RecordDetail from './pages/RecordDetail';
@@ -23,9 +22,9 @@ export default function App() {
       <Routes>
         <Route path="/login" element={<Login />} />
         <Route element={<Private><Layout /></Private>}>
-          <Route index element={<Dashboard />} />
+          <Route index element={<Deck />} />
           <Route path="looker" element={<Looker />} />
-          <Route path="deck" element={<Deck />} />
+          <Route path="deck" element={<Navigate to="/" replace />} />
           <Route path="p/:process" element={<Navigate to="/fms" replace />} />
           <Route path="p/:process/:id" element={<RecordDetail />} />
           <Route path="guide" element={<Guide />} />

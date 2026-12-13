@@ -187,12 +187,12 @@ function Backup() {
 // SC - CRR DECK planned numbers (the old Looker report had them typed into its fields)
 const DECK_ROWS = [
   ['Turnover target', [['turnover.w', 'per week (₹)'], ['turnover.m', 'per month (₹)']]],
-  ['SC – 5*9 per week', [['sc.w.ecs', 'ECS'], ['sc.w.meet', 'Meeting'], ['sc.w.nego', 'Negotiation'], ['sc.w.closed', 'Closed'], ['sc.w.turn', 'Turnover (₹)']]],
-  ['SC – 5*9 per month', [['sc.m.ecs', 'ECS'], ['sc.m.meet', 'Meeting'], ['sc.m.nego', 'Negotiation'], ['sc.m.closed', 'Closed'], ['sc.m.turn', 'Turnover (₹)']]],
-  ['S1 & S2 – 5*9 per week', [['s1.w.ecs', 'ECS'], ['s1.w.meet', 'Meeting'], ['s1.w.nego', 'Negotiation'], ['s1.w.closed', 'Closed'], ['s1.w.turn', 'Turnover (₹)']]],
-  ['S1 & S2 – 5*9 per month', [['s1.m.ecs', 'ECS'], ['s1.m.meet', 'Meeting'], ['s1.m.nego', 'Negotiation'], ['s1.m.closed', 'Closed'], ['s1.m.turn', 'Turnover (₹)']]],
-  ['Others (OSR / S1 / S2) per week', [['others.w.ecs', 'ECS'], ['others.w.meet', 'Meeting'], ['others.w.nego', 'Negotiation'], ['others.w.closed', 'Closed']]],
-  ['Others (OSR / S1 / S2) per month', [['others.m.ecs', 'ECS'], ['others.m.meet', 'Meeting'], ['others.m.nego', 'Negotiation'], ['others.m.closed', 'Closed']]],
+  ['SC – 5*9 per week', [['sc.w.ecs', 'ECS'], ['sc.w.meet', 'Meeting'], ['sc.w.nego', 'Negotiation'], ['sc.w.closed', 'Closed'], ['sc.w.uniq', 'Unique consignee'], ['sc.w.avg', 'Avg Rs sales (₹)'], ['sc.w.turn', 'Turnover (₹)']]],
+  ['SC – 5*9 per month', [['sc.m.ecs', 'ECS'], ['sc.m.meet', 'Meeting'], ['sc.m.nego', 'Negotiation'], ['sc.m.closed', 'Closed'], ['sc.m.uniq', 'Unique consignee'], ['sc.m.avg', 'Avg Rs sales (₹)'], ['sc.m.turn', 'Turnover (₹)']]],
+  ['S1 & S2 – 5*9 per week', [['s1.w.ecs', 'ECS'], ['s1.w.meet', 'Meeting'], ['s1.w.nego', 'Negotiation'], ['s1.w.closed', 'Closed'], ['s1.w.uniq', 'Unique consignee'], ['s1.w.avg', 'Avg Rs sales (₹)'], ['s1.w.turn', 'Turnover (₹)']]],
+  ['S1 & S2 – 5*9 per month', [['s1.m.ecs', 'ECS'], ['s1.m.meet', 'Meeting'], ['s1.m.nego', 'Negotiation'], ['s1.m.closed', 'Closed'], ['s1.m.uniq', 'Unique consignee'], ['s1.m.avg', 'Avg Rs sales (₹)'], ['s1.m.turn', 'Turnover (₹)']]],
+  ['Others (OSR / S1 / S2) per week', [['others.w.ecs', 'ECS'], ['others.w.meet', 'Meeting'], ['others.w.nego', 'Negotiation'], ['others.w.closed', 'Closed'], ['others.w.uniq', 'Unique consignee'], ['others.w.avg', 'Avg Rs sales (₹)'], ['others.w.turn', 'Turnover (₹)']]],
+  ['Others (OSR / S1 / S2) per month', [['others.m.ecs', 'ECS'], ['others.m.meet', 'Meeting'], ['others.m.nego', 'Negotiation'], ['others.m.closed', 'Closed'], ['others.m.uniq', 'Unique consignee'], ['others.m.avg', 'Avg Rs sales (₹)'], ['others.m.turn', 'Turnover (₹)']]],
   ['CRR type plan', [['crrType.w', 'per week'], ['crrType.m', 'per month'], ['crrType.mByType.GOLDEN', 'GOLDEN per month']]],
   ['Bottleneck plan per month', [['bottleneck.plan.ecs', 'ECS lead'], ['bottleneck.plan.meet', 'Meeting'], ['bottleneck.plan.nego', 'Negotiation'], ['bottleneck.plan.sale', 'Sale done'], ['bottleneck.plan.turn', 'Turnover (₹)'], ['bottleneck.plan.uniq', 'Unique consignee'], ['bottleneck.plan.avg', 'Avg Rs sales (₹)'], ['bottleneck.plan.tpc', 'Transactions / consignee'], ['bottleneck.plan.margin', 'Margin (0.1 = 10%)'], ['bottleneck.plan.profit', 'Profit (₹)']]],
   ['NP sheet', [['npPlan', 'PL NP % (0.1 = 10%)']]],
@@ -207,7 +207,7 @@ function DeckTargets() {
   const save = async () => { setSaving(true); try { await api('/deck/settings', { method: 'PUT', body: { targets: t } }); toast('Deck targets saved'); } finally { setSaving(false); } };
   return (
     <Card title="SC - CRR Deck: planned numbers" actions={<Button size="sm" onClick={save} disabled={saving}>Save</Button>}>
-      <p className="mb-3 text-sm text-slate-600">These are the "Planned" numbers the deck compares against (5*9 reports, turnover summary, CRR type sheet, bottleneck, NP sheet).</p>
+      <p className="mb-3 text-sm text-slate-600">Blank unique consignee = same as Closed; blank avg = turnover ÷ unique consignee (or 10 Lacs); blank turnover = unique × avg. These are the "Planned" numbers the deck compares against (5*9 reports, turnover summary, CRR type sheet, bottleneck, NP sheet).</p>
       <div className="space-y-3">
         {DECK_ROWS.map(([title, fields]) => (
           <div key={title}>

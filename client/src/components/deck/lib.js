@@ -77,8 +77,8 @@ export const SCOTS = ['PF', 'NO', 'ORD', 'NP', 'PR', 'PD', 'PI', 'PQC'];
 export const DEFAULT_TARGETS = {
   turnover: { w: 6.25e7, m: 25e7 },
   sc: { w: { ecs: 150, meet: 135, nego: 105, closed: 52, turn: 6.25e7 }, m: { ecs: 600, meet: 540, nego: 420, closed: 208, turn: 25e7 }, pct: { ecs: 0, meet: -0.1, nego: -0.3, closed: -0.65, turn: 0 } },
-  s1: { w: { ecs: 10, meet: 10, nego: 7, closed: 3, turn: 1e6 }, m: { ecs: 40, meet: 40, nego: 28, closed: 12, turn: 4e6 }, pct: { ecs: 0, meet: -0.1, nego: -0.3, closed: -0.7, turn: 0 } },
-  others: { w: { ecs: 20, meet: 20, nego: 20, closed: 7 }, m: { ecs: 86, meet: 86, nego: 86, closed: 30 } },
+  s1: { w: { ecs: 10, meet: 10, nego: 7, closed: 3, avg: 1e6 }, m: { ecs: 40, meet: 40, nego: 28, closed: 12, avg: 1e6 }, pct: { ecs: 0, meet: -0.1, nego: -0.3, closed: -0.7, turn: 0 } },
+  others: { w: { ecs: 20, meet: 20, nego: 20, closed: 7, avg: 1e6 }, m: { ecs: 86, meet: 86, nego: 86, closed: 30, avg: 1e6 } },
   crrType: { w: 20, m: 40, mByType: { GOLDEN: 80 } },
   bottleneck: {
     plan: { ecs: 640, meet: 580, nego: 568, sale: 208, turn: 24e7, uniq: 240, avg: 4e6, tpc: 1.5, margin: 0.1, profit: 2.4e7 },
@@ -109,7 +109,7 @@ export const EVENTS = { ecs: 'd', meet: 'm', assign: 'l', nego: 'n', closed: 's4
 /** count / amounts of events whose own date passes the filters, grouped by `key(date, r)` */
 export function actualBy(e, f, key, opts = {}) {
   const out = new Map();
-  const slot = (k) => { if (!out.has(k)) out.set(k, { ecs: 0, meet: 0, assign: 0, nego: 0, closed: 0, turn: 0, cons: new Set(), ag: 0, rows: [] }); return out.get(k); };
+  const slot = (k) => { if (!out.has(k)) out.set(k, { ecs: 0, meet: 0, assign: 0, nego: 0, closed: 0, turn: 0, cons: new Set(), ag: 0, bj: 0, rows: [] }); return out.get(k); };
   for (const r of e) {
     if (opts.where && !opts.where(r)) continue;
     for (const [ev, col] of Object.entries(EVENTS)) {
@@ -118,7 +118,7 @@ export function actualBy(e, f, key, opts = {}) {
       const k = key(dt, r); if (k == null) continue;
       const s = slot(k); s[ev]++;
       if (ev === 'ecs') s.rows.push(r);
-      if (ev === 'closed' && r.ok4) { s.turn += r.bj + r.bh - r.bk; s.ag += r.ag; s.cons.add(r.cn); }
+      if (ev === 'closed' && r.ok4) { s.turn += r.bj + r.bh - r.bk; s.ag += r.ag; s.bj += r.bj; s.cons.add(r.cn); }
     }
   }
   return out;

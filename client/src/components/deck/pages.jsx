@@ -230,52 +230,67 @@ export function P4({ data, f }) {
 
 // ---------------------------------------------------------------- 5 / 8) 5 * 9 reports (plan vs actual per week / month)
 const STEPS59 = [
-  ['ecs', 'ECS', 'No. ECS Lead'], ['meet', 'Meeting', 'No. Meeting'], ['nego', 'Negotiation', 'No. Negotiation'], ['closed', 'Closed', 'No. Closed'], ['turn', 'Turnover', 'Turnover'],
+  ['ecs', 'ECS', 'No. ECS Lead'], ['meet', 'Meeting', 'No. Meeting'], ['nego', 'Negotiation', 'No. Negotiation'], ['closed', 'Closed', 'No. Closed'],
 ];
+/** planned unique consignee / avg / turnover (unset → unique = closed plan, avg = turnover ÷ unique or 10 Lacs) */
+export const planMore = (plan) => {
+  const uniq = +plan.uniq || +plan.closed || 0;
+  const avg = +plan.avg || (+plan.turn && uniq ? plan.turn / uniq : 1e6);
+  return { uniq, avg, turn: +plan.turn || uniq * avg };
+};
 function cols59(W, plan, pctPlan) {
-  return STEPS59.flatMap(([k, name, actual]) => {
-    const f = k === 'turn' ? cr : int;
-    return [
-      { key: `p_${k}`, label: `Planned ${name}`, ...num, get: () => plan[k], fmt: f, fill: C.orange, w: 58 },
-      { key: k, label: actual, ...num, fmt: f, heat: C.amber, w: 58 },
-      { key: `pp_${k}`, label: `Planned ${name} % (${W})`, ...num, get: () => pctPlan[k] ?? 0, fmt: (v) => pct(v), w: 62 },
-      { key: `r_${k}`, label: `${name.toUpperCase()} % (${W})`, ...num, get: (r) => rel(r[k], plan[k]), fmt: (v) => pct(v), heat: C.sky, w: 62 },
-    ];
-  });
+  const pm = planMore(plan);
+  return [
+    ...STEPS59.flatMap(([k, name, actual]) => [
+      { key: `p_${k}`, label: k === 'nego' ? `Planned Negotiation (${W})` : `Planned ${name}`, ...num, get: () => plan[k], fmt: int, fill: C.orange, w: k === 'nego' ? 76 : 58 },
+      { key: k, label: k === 'ecs' && W === 'W' ? 'No. ECS Leads' : actual, ...num, fmt: int, heat: C.amber, w: k === 'nego' ? 76 : 58 },
+      { key: `pp_${k}`, label: `Planned ${name} % (${W})`, ...num, get: () => pctPlan[k] ?? 0, fmt: (v) => pct(v), w: k === 'nego' ? 76 : 62 },
+      { key: `r_${k}`, label: `${name.toUpperCase()} % (${W})`, ...num, get: (r) => rel(r[k], plan[k]), fmt: (v) => pct(v), heat: C.sky, w: k === 'nego' ? 82 : 62 },
+    ]),
+    { key: 'p_uniq', label: W === 'M' ? 'Planned Unique Consignee (M)' : 'Planned Unique Consignee', ...num, get: () => pm.uniq, fmt: int, fill: C.orange, w: 72 },
+    { key: 'uniq', label: 'No. Unique Consignee', ...num, fmt: int, heat: C.amber, w: 72 },
+    { key: 'p_avg', label: 'Planned Avg Rs Sales', ...num, get: () => pm.avg, fmt: (v) => amt(v, 'Lacs'), fill: C.orange, w: 74 },
+    { key: 'avg', label: 'Avg Rs Sales', ...num, fmt: (v) => amt(v), heat: C.mint, w: 64 },
+    { key: 'p_turn', label: 'Planned Turnover', ...num, get: () => pm.turn, fmt: cr, fill: C.orange, w: 64 },
+    { key: 'turn', label: 'TOTAL CRR SALES (ACT)', ...num, fmt: (v) => amt(v), heat: C.mint, w: 72 },
+  ];
 }
-const total59 = (rows, plan, pctPlan, first) => {
+const total59 = (rows, plan, pctPlan, first, all) => {
   const o = { [first]: 'Grand total' };
   for (const [k] of STEPS59) {
-    const t = sum(rows, (r) => r[k]); const f = k === 'turn' ? cr : int;
-    Object.assign(o, { [`p_${k}`]: f(plan[k]), [k]: f(t), [`pp_${k}`]: pct(pctPlan[k] ?? 0), [`r_${k}`]: pct(rel(t / Math.max(1, rows.length), plan[k])) });
+    const t = sum(rows, (r) => r[k]);
+    Object.assign(o, { [`p_${k}`]: int(plan[k]), [k]: int(t), [`pp_${k}`]: pct(pctPlan[k] ?? 0), [`r_${k}`]: pct(rel(t / Math.max(1, rows.length), plan[k])) });
   }
+  const pm = planMore(plan); const u = all ? all.cons.size : 0;
+  Object.assign(o, { p_uniq: int(pm.uniq), uniq: int(u), p_avg: amt(pm.avg, 'Lacs'), avg: amt(u ? all.bj / u : 0), p_turn: cr(pm.turn), turn: amt(sum(rows, (r) => r.turn)) });
   return o;
 };
 function report59(data, f, where, who, monthKind) {
-  const flat = (m, extra) => [...m.entries()].map(([k, s]) => ({ ...extra(k), ecs: s.ecs, meet: s.meet, nego: s.nego, closed: s.closed, turn: s.turn }));
+  const flat = (m, extra) => [...m.entries()].map(([k, s]) => ({ ...extra(k), ecs: s.ecs, meet: s.meet, nego: s.nego, closed: s.closed, turn: s.turn, uniq: s.cons.size, avg: s.cons.size ? s.bj / s.cons.size : 0 }));
   const wk = actualBy(data.e, f, (dt, r) => `${monday(dt)}|${who(r)}`, { where });
   const mo = actualBy(data.e, f, (dt, r) => `${monthKey(dt)}|${who(r)}`, { where });
   return {
+    all: actualBy(data.e, f, () => 'all', { where }).get('all'),
     weeks: flat(wk, (k) => { const [d, w] = k.split('|'); return { k, d, wk: isoWeek(d), week: weekNo(d), range: weekRange(d, true), who: w }; }),
     months: flat(mo, (k) => { const [d, w] = k.split('|'); return { k, d, no: monthNo(`${d}-01`, monthKind), month: monthText(`${d}-01`), who: w }; }),
   };
 }
 export function P5({ data, f, T }) {
-  const { weeks, months } = useMemo(() => report59(data, f, (r) => scS1(r.sp) === 'SC', () => 'SC', 'seq'), [data, f]);
+  const { weeks, months, all } = useMemo(() => report59(data, f, (r) => scS1(r.sp) === 'SC', () => 'SC', 'seq'), [data, f]);
   return (
     <>
       <LTable title="SC - 5 * 9 (W) Report (ACTUAL DATE)" height={420} fontSize={11.5} sort={{ key: 'k', dir: 'desc' }}
         cols={[{ key: 'wk', label: 'WEEK NO.', w: 46, align: 'center', sortVal: (r) => r.k }, { key: 'week', label: 'Week', w: 70, align: 'center', sortVal: (r) => r.k }, { key: 'range', label: 'Week Range', w: 130, align: 'center', nosort: true }, { key: 'who', label: 'SC', w: 40, align: 'center' }, ...cols59('W', T.sc.w, T.sc.pct)]}
-        rows={weeks} total={total59(weeks, T.sc.w, T.sc.pct, 'range')} />
+        rows={weeks} total={total59(weeks, T.sc.w, T.sc.pct, 'range', all)} />
       <LTable title="SC - 5 * 9 (M) Report (ACTUAL DATE)" height={330} fontSize={11.5} sort={{ key: 'k', dir: 'desc' }}
         cols={[{ key: 'no', label: 'MO. NO.', w: 44, align: 'center', sortVal: (r) => r.k }, { key: 'month', label: 'Month', w: 60, align: 'center', sortVal: (r) => r.k }, { key: 'who', label: 'SC', w: 40, align: 'center' }, ...cols59('M', T.sc.m, T.sc.pct)]}
-        rows={months} total={total59(months, T.sc.m, T.sc.pct, 'who')} />
+        rows={months} total={total59(months, T.sc.m, T.sc.pct, 'who', all)} />
     </>
   );
 }
 
 // ---------------------------------------------------------------- 5-1) CRR TYPE WISE (ACTUAL DATE)
-const actualMetrics = (s) => ({ ecs: s.ecs, meet: s.meet, nego: s.nego, closed: s.closed, uniq: s.cons.size, turn: s.turn, avg: s.cons.size ? s.turn / s.cons.size : 0 });
+const actualMetrics = (s) => ({ ecs: s.ecs, meet: s.meet, nego: s.nego, closed: s.closed, uniq: s.cons.size, turn: s.turn, avg: s.cons.size ? s.bj / s.cons.size : 0 });
 const CRR_ACT_COLS = [
   { key: 'ecs', label: 'No. ECS Lead', ...num, fmt: int, heat: C.amber },
   { key: 'meet', label: 'No. Meeting', ...num, fmt: int, heat: C.amber },
@@ -285,20 +300,23 @@ const CRR_ACT_COLS = [
   { key: 'closed', label: 'No. Closed', ...num, fmt: int, heat: C.amber },
   { key: 'ce', label: 'CLOSED / ECS %', ...num, get: (r) => ratio(r.closed, r.ecs), fmt: (v) => pct(v), heat: C.blue },
   { key: 'uniq', label: 'No. Unique Consignee', ...num, fmt: int, heat: C.amber },
-  { key: 'turn', label: 'TURNOVER', ...num, fmt: (v) => amt(v), heat: C.mint },
-  { key: 'avg', label: 'Avg Rs Sales', ...num, fmt: (v) => amt(v, 'Lacs'), heat: C.mint },
+  { key: 'avg', label: 'Avg Rs Sales', ...num, fmt: (v) => amt(v), heat: '#cfe2f3' },
+  { key: 'turn', label: 'TOTAL CRR SALES (ACT)', ...num, fmt: (v) => cr(v), heat: '#cfe2f3' },
 ];
-const actTotal = (rows, first) => {
-  const t = Object.fromEntries(['ecs', 'meet', 'nego', 'closed', 'turn'].map((k) => [k, sum(rows, (r) => r[k])]));
-  return { [first]: 'Grand total', ecs: int(t.ecs), meet: int(t.meet), nego: int(t.nego), closed: int(t.closed), turn: amt(t.turn), me: pct(ratio(t.meet, t.ecs)), nm: pct(ratio(t.nego, t.meet)), ce: pct(ratio(t.closed, t.ecs)) };
+/** grand total row: counts add up, unique consignee / avg are taken over all rows together (`all` = actualBy(... () => 'all')) */
+const actTotal = (all, first) => {
+  const t = all ? actualMetrics(all) : { ecs: 0, meet: 0, nego: 0, closed: 0, uniq: 0, turn: 0, avg: 0 };
+  return { [first]: 'Grand total', ecs: int(t.ecs), meet: int(t.meet), nego: int(t.nego), closed: int(t.closed), uniq: int(t.uniq), avg: amt(t.avg), turn: cr(t.turn), me: pct(ratio(t.meet, t.ecs)), nm: pct(ratio(t.nego, t.meet)), ce: pct(ratio(t.closed, t.ecs)) };
 };
 export function P51({ data, f }) {
   const [type, setType] = useState('');
-  const { types, months, funnel } = useMemo(() => {
+  const { types, months, funnel, all } = useMemo(() => {
+    const all = actualBy(data.e, f, () => 'all').get('all');
     const t = actualBy(data.e, f, (dt, r) => r.crr || '(blank)');
     const m = actualBy(data.e, f, (dt, r) => `${monthKey(dt)}|${r.crr || '(blank)'}`);
     const fu = actualBy(data.e, f, () => 'all', { where: (r) => !type || r.crr === type }).get('all');
     return {
+      all,
       types: [...t.entries()].map(([k, s]) => ({ crr: k, ...actualMetrics(s) })),
       months: [...m.entries()].map(([k, s]) => { const [d, c] = k.split('|'); return { k: d, no: monthNo(`${d}-01`, 'seq'), month: monthText(`${d}-01`), crr: c, ...actualMetrics(s) }; })
         .sort((a, b) => desc(a.k, b.k) || b.ecs - a.ecs),
@@ -308,10 +326,10 @@ export function P51({ data, f }) {
   return (
     <>
       <LTable title="CRR TYPES WISE REPORT (ACTUAL DATE)" head="none" height={300} fontSize={11.5} sort={{ key: 'crr', dir: 'desc' }} 
-        cols={[{ key: 'crr', label: 'CRR-TYPE', w: 90 }, ...CRR_ACT_COLS]} rows={types} total={actTotal(types, 'crr')} />
+        cols={[{ key: 'crr', label: 'CRR-TYPE', w: 90 }, ...CRR_ACT_COLS]} rows={types} total={actTotal(all, 'crr')} />
       <LTable title="MONTHLY CRR TYPES WISE REPORT (ACTUAL DATE)" head="none" height={360} fontSize={11.5} blankRepeats={['no', 'month']}
         cols={[{ key: 'no', label: 'MO. NO.', w: 40, nosort: true }, { key: 'month', label: 'Month', w: 54, nosort: true }, { key: 'crr', label: 'CRR-TYPE', w: 90, nosort: true }, ...CRR_ACT_COLS.map((c) => ({ ...c, nosort: true }))]}
-        rows={months} total={actTotal(months, 'crr')} />
+        rows={months} total={actTotal(all, 'crr')} />
       <div className="mt-6">
         <Dropdown variant="dk" className="w-[150px]" value={type} onChange={setType} placeholder="CRR-TYPE" options={uniq(data.e.map((r) => r.crr).filter(Boolean)).sort()} />
       </div>
@@ -362,36 +380,46 @@ export function P6({ data, f, T }) {
 }
 
 // ---------------------------------------------------------------- 7) OTHER - 5*9 (W) & (M) (PLANNED DATE)
-function othersCols(plan) {
-  const pl = (k, label) => ({ key: `p_${k}`, label, ...num, get: () => plan[k], fmt: int, fill: C.deep, w: 44 });
-  const ac = (k, label) => ({ key: k, label, ...num, fmt: int, heat: C.amber, w: 44 });
-  const pr = (key, label, a, b) => ({ key, label, ...num, get: () => rel(plan[a], plan[b]), fmt: (v) => pct(v), fill: C.deep, w: 44 });
-  const rr = (key, label, a, b) => ({ key, label, ...num, get: (r) => rel(r[a], r[b]), fmt: (v) => pct(v), w: 48 });
-  return [pl('ecs', 'PL ECS'), ac('ecs', 'ECS'), pl('meet', 'PL Meet'), ac('meet', 'Meet'), pr('pme', 'Pl M/E', 'meet', 'ecs'), rr('me', 'Meet / ECS', 'meet', 'ecs'),
-    pl('nego', 'PL Nego'), ac('nego', 'Nego'), pr('pnm', 'Pl N/M', 'nego', 'meet'), rr('nm', 'Nego / Meet', 'nego', 'meet'),
-    pl('closed', 'PL Closed'), ac('closed', 'Closed'), pr('pcn', 'Pl C/N', 'closed', 'nego'), rr('cn', 'Closed / Nego', 'closed', 'nego')];
+function othersCols(plan, W) {
+  const pm = planMore(plan);
+  const pl = (k, label) => ({ key: `p_${k}`, label, ...num, get: () => plan[k], fmt: int, fill: C.deep, w: 46 });
+  const ac = (k, label) => ({ key: k, label, ...num, fmt: int, heat: C.amber, w: 50 });
+  const pr = (key, label, a, b, fill) => ({ key, label, ...num, get: () => rel(plan[a], plan[b]), fmt: (v) => pct(v), ...(fill ? { fill: C.deep } : {}), w: 44 });
+  const rr = (key, label, a, b, heat) => ({ key, label, ...num, get: (r) => rel(r[a], r[b]), fmt: (v) => pct(v), ...(heat ? { heat: C.sky } : {}), w: 48 });
+  return [pl('ecs', 'PL ECS'), ac('ecs', 'ECS'), pl('meet', 'PL Meet'), ac('meet', 'Meet'), pr('pme', W === 'M' ? 'PL M/E' : 'Pl M/E', 'meet', 'ecs', W === 'W'), rr('me', 'Meet / ECS', 'meet', 'ecs'),
+    pl('nego', 'PL Nego'), ac('nego', 'Nego'), pr('pnm', W === 'M' ? 'PL N/M' : 'Pl N/M', 'nego', 'meet', W === 'W'), rr('nm', 'Nego / Meet', 'nego', 'meet'),
+    pl('closed', 'PL Closed'), ac('closed', 'Closed'), pr('pcn', 'Pl C/N', 'closed', 'nego'), rr('cn', 'Close / Nego', 'closed', 'nego', true),
+    pr('pce', 'PL C/E', 'closed', 'ecs'), rr('ce', 'Closed / ECS %', 'closed', 'ecs', true),
+    { key: 'p_uniq', label: 'PL Unique Consignee', ...num, get: () => pm.uniq, fmt: int, fill: C.deep, w: 68 },
+    { key: 'uniq', label: 'Unique Consignee', ...num, fmt: int, heat: C.amber, w: 68 },
+    { key: 'p_avg', label: W === 'M' ? 'PL Avg Rs Sales' : 'Planned Avg Rs Sale', ...num, get: () => pm.avg, fmt: (v) => amt(v, 'Lacs'), fill: C.deep, w: 62 },
+    { key: 'avg', label: 'Avg Rs Sales', ...num, fmt: (v) => amt(v), w: 70 },
+    { key: 'p_turn', label: 'Planned Turnover', ...num, get: () => pm.turn, fmt: cr, fill: C.deep, w: 60 },
+    { key: 'turn', label: 'Total CRR Turnover', ...num, fmt: (v) => amt(v), w: 64 }];
 }
-const othersTotal = (rows, plan, first) => {
+const othersTotal = (rows, plan, first, all) => {
   const t = Object.fromEntries(['ecs', 'meet', 'nego', 'closed'].map((k) => [k, sum(rows, (r) => r[k])]));
+  const pm = planMore(plan);
   return { [first]: 'Grand total', ...Object.fromEntries(['ecs', 'meet', 'nego', 'closed'].flatMap((k) => [[`p_${k}`, int(plan[k])], [k, int(t[k])]])),
-    pme: pct(rel(plan.meet, plan.ecs)), me: pct(rel(t.meet, t.ecs)), pnm: pct(rel(plan.nego, plan.meet)), nm: pct(rel(t.nego, t.meet)), pcn: pct(rel(plan.closed, plan.nego)), cn: pct(rel(t.closed, t.nego)) };
+    pme: pct(rel(plan.meet, plan.ecs)), me: pct(rel(t.meet, t.ecs)), pnm: pct(rel(plan.nego, plan.meet)), nm: pct(rel(t.nego, t.meet)), pcn: pct(rel(plan.closed, plan.nego)), cn: pct(rel(t.closed, t.nego)),
+    pce: pct(rel(plan.closed, plan.ecs)), ce: pct(rel(t.closed, t.ecs)), p_uniq: int(pm.uniq), uniq: int(all.uniq), p_avg: amt(pm.avg, 'Lacs'), avg: amt(all.avg), p_turn: cr(pm.turn), turn: amt(all.turn) };
 };
 export function P7({ data, f, T }) {
-  const { weeks, months } = useMemo(() => {
+  const { weeks, months, all } = useMemo(() => {
     const rows = data.e.filter((r) => r.ao && r.ao !== 'SC' && pass(f, r, r.d));
-    const met = (rs) => ({ ecs: rs.length, meet: rs.filter((r) => r.m).length, nego: rs.filter((r) => r.n).length, closed: rs.filter((r) => r.sd).length });
+    const met = (rs) => cohort(rs);
     const w = [...groupBy(rows, (r) => `${monday(r.d)}|${r.ao}`).entries()].map(([k, rs]) => { const [d, a] = k.split('|'); return { k, wk: isoWeek(d), week: weekNo(d), range: weekRange(d), ao: a, ...met(rs) }; });
     const m = [...groupBy(rows, (r) => `${monthKey(r.d)}|${r.ao}`).entries()].map(([k, rs]) => { const [d, a] = k.split('|'); return { k, no: monthNo(`${d}-01`, 'cal'), month: monthText(`${d}-01`), ao: a, ...met(rs) }; });
-    return { weeks: w, months: m };
+    return { weeks: w, months: m, all: cohort(rows) };
   }, [data, f]);
   return (
     <>
       <LTable title="Others - 5 * 9 (W) Report (PLANNED DATE)" height={330} fontSize={11} sort={{ key: 'k', dir: 'desc' }}
-        cols={[{ key: 'wk', label: 'WK NO.', w: 36, align: 'center', sortVal: (r) => r.k }, { key: 'week', label: 'Week', w: 64, align: 'center', sortVal: (r) => r.k }, { key: 'range', label: 'Week Range', w: 96, align: 'center', nosort: true }, { key: 'ao', label: 'ASSIGNED TO OTHER', w: 66, align: 'center' }, ...othersCols(T.others.w)]}
-        rows={weeks} total={othersTotal(weeks, T.others.w, 'range')} />
+        cols={[{ key: 'wk', label: 'WK NO.', w: 36, align: 'center', sortVal: (r) => r.k }, { key: 'week', label: 'Week', w: 64, align: 'center', sortVal: (r) => r.k }, { key: 'range', label: 'Week Range', w: 96, align: 'center', nosort: true }, { key: 'ao', label: 'ASSIGNED TO OTHER', w: 66, align: 'center' }, ...othersCols(T.others.w, 'W')]}
+        rows={weeks} total={othersTotal(weeks, T.others.w, 'range', all)} />
       <LTable title="Others - 5 * 9 (M) Report (PLANNED DATE)" height={330} fontSize={11} sort={{ key: 'k', dir: 'desc' }}
-        cols={[{ key: 'no', label: 'MO - NO.', w: 40, align: 'center', sortVal: (r) => r.k }, { key: 'month', label: 'Month', w: 60, align: 'center', sortVal: (r) => r.k }, { key: 'ao', label: 'ASSIGNED TO OTHER', w: 70, align: 'center' }, ...othersCols(T.others.m)]}
-        rows={months} total={othersTotal(months, T.others.m, 'ao')} />
+        cols={[{ key: 'no', label: 'MO - NO.', w: 40, align: 'center', sortVal: (r) => r.k }, { key: 'month', label: 'Month', w: 60, align: 'center', sortVal: (r) => r.k }, { key: 'ao', label: 'ASSIGNED TO OTHER', w: 70, align: 'center' }, ...othersCols(T.others.m, 'M')]}
+        rows={months} total={othersTotal(months, T.others.m, 'ao', all)} />
     </>
   );
 }
@@ -400,17 +428,17 @@ export function P7({ data, f, T }) {
 export function P8({ data, f, T }) {
   const [month, setMonth] = useState('');
   const where = (r) => r.erf === 'S1' || r.erf === 'S2';
-  const { weeks, months } = useMemo(() => report59(data, f, where, (r) => r.erf, 'seq'), [data, f]);
+  const { weeks, months, all } = useMemo(() => report59(data, f, where, (r) => r.erf, 'seq'), [data, f]);
   const fu = useMemo(() => actualBy(data.e, { ...f, month: month ? [month] : f.month }, () => 'all', { where: (r) => r.erf === 'S1' }).get('all'), [data, f, month]);
   const monthOpts = uniq(data.e.filter(where).map((r) => monthText(r.d))).sort((a, b) => desc(`20${a.slice(4)}${a.slice(0, 3)}`, `20${b.slice(4)}${b.slice(0, 3)}`));
   return (
     <>
       <LTable title="S1 & S2 - 5 * 9 (W) Report (ACTUAL DATE)" height={330} fontSize={11.5} sort={{ key: 'k', dir: 'desc' }}
         cols={[{ key: 'wk', label: 'WEEK NO.', w: 44, align: 'center', sortVal: (r) => r.k }, { key: 'week', label: 'Week', w: 66, align: 'center', sortVal: (r) => r.k }, { key: 'range', label: 'Week Range', w: 128, align: 'center', nosort: true }, { key: 'who', label: 'ERF', w: 36, align: 'center' }, ...cols59('W', T.s1.w, T.s1.pct)]}
-        rows={weeks} total={total59(weeks, T.s1.w, T.s1.pct, 'range')} />
+        rows={weeks} total={total59(weeks, T.s1.w, T.s1.pct, 'range', all)} />
       <LTable title="S1 - 5 * 9 (M) Report (ACTUAL DATE)" height={280} fontSize={11.5} sort={{ key: 'k', dir: 'desc' }}
         cols={[{ key: 'no', label: 'MO. NO.', w: 44, align: 'center', sortVal: (r) => r.k }, { key: 'month', label: 'Month', w: 60, align: 'center', sortVal: (r) => r.k }, { key: 'who', label: 'ERF', w: 36, align: 'center' }, ...cols59('M', T.s1.m, T.s1.pct)]}
-        rows={months} total={total59(months, T.s1.m, T.s1.pct, 'who')} />
+        rows={months} total={total59(months, T.s1.m, T.s1.pct, 'who', all)} />
       <div className="mt-6"><Dropdown variant="dk" className="w-[150px]" value={month} onChange={setMonth} placeholder="Month" options={monthOpts} /></div>
       <Title className="mt-3">S1 - CRR SALES FUNNEL (ACTUAL DATA)</Title>
       <Funnel steps={fu ? [{ label: 'No. ECS Lead', value: fu.ecs }, { label: 'No. Meeting', value: fu.meet }, { label: 'No. Negotiation', value: fu.nego }, { label: 'No. Closed', value: fu.closed }] : []} />
