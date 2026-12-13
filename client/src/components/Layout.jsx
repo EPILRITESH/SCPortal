@@ -80,9 +80,9 @@ export default function Layout() {
           <button onClick={() => setOpen(true)} aria-label="Menu"><Menu className="h-5 w-5" /></button>
           <span className="font-semibold">{app.name}</span>
         </header>
-        <main className={`flex-1 overflow-y-auto ${loc.pathname === '/looker' ? 'bg-[#eeeeee]' : ''}`}>
+        <main className={`flex-1 ${loc.pathname === '/looker' ? 'overflow-hidden bg-[#eeeeee]' : 'overflow-y-auto'}`}>
           {/* Looker = report canvas on grey; FMS-31 = full-width sheet; other pages centred */}
-          <div className={loc.pathname === '/looker' ? 'px-4 py-3' : loc.pathname === '/fms' ? 'px-4 py-4' : 'mx-auto max-w-7xl px-4 py-6 sm:px-6'}><Outlet /></div>
+          <div className={loc.pathname === '/looker' ? 'px-3 py-2.5' : loc.pathname === '/fms' ? 'px-4 py-4' : 'mx-auto max-w-7xl px-4 py-6 sm:px-6'}><Outlet /></div>
         </main>
       </div>
       {user?.must_change_password && <ChangePassword forced onDone={() => { const u = { ...user, must_change_password: false }; auth.set(null, u); setUser(u); }} />}

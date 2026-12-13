@@ -1,7 +1,7 @@
 // Looker – exact copy of the "FMS-31 (CRR VER: 3)" Looker Studio report (same canvas, positions, sizes and colours):
 // every pending step whose planned date has come, with the "Click Here" form
 // (Step-1 Done / Step-2 Done / Step-3 Done or Next Follow Up date).
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useApi } from '../components/ui';
@@ -24,6 +24,29 @@ const fyTitle = () => { const d = new Date(); const y = d.getMonth() >= 3 ? d.ge
 const COLS = [['planned_at', 'Planned', 128], ['code', 'ENQUIRY NO.', 72], ['stepName', 'Step', 210], ['dealer', 'DEALER NAME', 200], ['consignee', 'CONSIGNEE NAME', 214],
   ['erf', 'ERF', 44], ['lhb', 'LHB', 84], ['lead', 'LEAD ASSIGNED TO', 92]];
 const PAGE = 100;
+const W = 1200; const H = 920; // report canvas + footer
+
+/** the whole report always fits the screen: scale the 1200 × 920 canvas to the free width and height */
+function useFit() {
+  const ref = useRef(null);
+  const [scale, setScale] = useState(1);
+  useLayoutEffect(() => {
+    const fit = () => {
+      const el = ref.current;
+      if (!el) return;
+      const top = el.getBoundingClientRect().top;
+      const w = el.parentElement.clientWidth;
+      const h = window.innerHeight - top - 10;
+      setScale(Math.max(0.4, Math.min(w / W, h / H)));
+    };
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(ref.current.parentElement);
+    window.addEventListener('resize', fit);
+    return () => { ro.disconnect(); window.removeEventListener('resize', fit); };
+  }, []);
+  return [ref, scale];
+}
 
 export default function Looker() {
   const { data, reload } = useApi('/tasks?when=due&scope=all&process=crr', []);
@@ -53,9 +76,11 @@ export default function Looker() {
   useEffect(() => { setPage(1); }, [range, f, sort]);
   const shown = rows.slice((page - 1) * PAGE, page * PAGE);
   const at = (left, top, width, height) => ({ position: 'absolute', left, top, width, height });
+  const [fitRef, scale] = useFit();
 
   return (
-    <div className="overflow-x-auto pb-2">
+    <div ref={fitRef} className="mx-auto overflow-hidden" style={{ width: W * scale, height: H * scale }}>
+      <div style={{ width: W, height: H, transform: `scale(${scale})`, transformOrigin: 'top left' }}>
       <div className="lk-canvas">
         {/* TOTAL ENQUIRY NO. */}
         <div className="lk-count-label" style={{ ...at(32, 8), textAlign: 'center', width: 180 }}>TOTAL ENQUIRY NO.</div>
@@ -106,6 +131,7 @@ export default function Looker() {
         </div>
       </div>
       <div className="lk-footer">Data Last Updated: {loadedAt.toLocaleDateString('en-GB')} {loadedAt.toLocaleTimeString('en-US')}</div>
+      </div>
       {task && <StepModal task={task} onClose={() => setTask(null)} onDone={reload} />}
     </div>
   );
