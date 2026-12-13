@@ -96,3 +96,32 @@ body { @apply bg-white text-slate-800 antialiased; }
 .lk-cal { background: #fff; color: #222; font-family: Roboto, Arial, sans-serif; }
 .lk-cal-head { display: flex; justify-content: flex-end; background: #e0e0e0; padding: 8px 10px; }
 .lk-cal-auto { background: #e0e0e0; border: 1px solid #333; box-shadow: 1px 1px 2px rgba(0,0,0,.35); height: 28px; padding: 0 10px; font-size: 11px; outline: none; }
+
+/* ---- FMS-31 toolbar: every control the same height / box / font ---- */
+.tb { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+.tb-left, .tb-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.tb-right { margin-left: auto; }
+.tb-ctl { height: 34px; display: inline-flex; align-items: center; gap: 8px; padding: 0 12px; border: 1px solid #2b2b2b; border-radius: 3px;
+  background: #c5c8ec; color: #111; font-size: 12px; line-height: 1; white-space: nowrap; box-shadow: 1px 2px 2px rgba(0,0,0,.28); transition: background .15s; }
+.tb-ctl:hover { background: #b9bcea; }
+.tb-ctl:focus-within, .tb-ctl:focus-visible { outline: 2px solid #3949ab; outline-offset: 1px; }
+.tb-search input { flex: 1; min-width: 0; background: transparent; outline: none; font-size: 12px; }
+.tb-search input::placeholder, .tb-month::placeholder { color: #4a4a4a; }
+.tb-month { width: 150px; outline: none; }
+.tb-btn { font-weight: 700; text-transform: uppercase; letter-spacing: .2px; font-size: 11.5px; cursor: pointer; }
+.tb-btn:disabled { opacity: .5; cursor: not-allowed; }
+.tb-primary { background: #3a913f; color: #fff; border-color: #1f5e23; }
+.tb-primary:hover { background: #2f7d34; }
+.tb-dd { justify-content: space-between; text-align: left; }
+.tb-note { font-size: 12px; color: #555; padding: 0 4px; }
+.tb-seg { display: inline-flex; height: 34px; border: 1px solid #2b2b2b; border-radius: 3px; overflow: hidden; box-shadow: 1px 2px 2px rgba(0,0,0,.28); }
+.tb-seg button { padding: 0 12px; font-size: 12px; background: #c5c8ec; border-right: 1px solid #2b2b2b; white-space: nowrap; }
+.tb-seg button:last-child { border-right: 0; }
+.tb-seg button:hover { background: #b9bcea; }
+.tb-seg button.on { background: #3949ab; color: #fff; font-weight: 600; }
+/* page heading of FMS-31: title + current tab, same height as the toolbar */
+.fms-head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.fms-title { height: 34px; display: inline-flex; align-items: center; padding: 0 16px; background: #3a913f; border: 1px solid #1f5e23; border-radius: 3px;
+  box-shadow: 1px 2px 2px rgba(0,0,0,.28); font-size: 16px; font-weight: 800; text-decoration: underline; text-underline-offset: 3px; color: #000; }
+.fms-tabname { height: 34px; display: inline-flex; align-items: center; padding: 0 12px; background: #fff; border: 1px solid #2b2b2b; border-radius: 3px;
+  font-size: 12px; font-weight: 700; text-transform: uppercase; color: #111; }

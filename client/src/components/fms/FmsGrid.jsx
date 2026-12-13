@@ -1,5 +1,6 @@
 // "FMS - 31 CRR" tab: the sheet itself – columns A … BO in sheet order with the sheet's header bands,
 // manual columns (SCOT TYPE, Runs, LEAD ASSIGNED TO, AK, BA, BL, BN, BO) typed straight in the cell.
+import { Toolbar, TbSearch, TbButton } from './Toolbar.jsx';
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Download, ChevronLeft, ChevronRight, Plus } from 'lucide-react';
@@ -126,18 +127,17 @@ export default function FmsGrid({ meta }) {
 
   return (
     <>
-      <div className="mb-3 flex flex-wrap items-center gap-3">
-        <input className="ls-input w-64" placeholder="Search enquiry no, dealer, consignee" value={q} onChange={(e) => setQ(e.target.value)} />
-        <DateRange label="Enquiry date range" from={range[0]} to={range[1]} onChange={(a, b) => setRange([a, b])} />
-        <div className="w-60"><Dropdown value={step} onChange={setStep} placeholder="All steps" className="ls-box !h-[38px] !min-h-0 !rounded-sm !text-[12px]"
-          options={p.steps.map((s) => ({ value: s.code, label: `Pending: ${s.name}` }))} /></div>
-        <div className="w-40"><Dropdown value={order} onChange={(v) => setOrder(v || 'DESC')} clearable={false} className="ls-box !h-[38px] !min-h-0 !rounded-sm !text-[12px]"
-          options={[{ value: 'DESC', label: 'Newest first' }, { value: 'ASC', label: 'Oldest first' }]} /></div>
-        <div className="ml-auto flex gap-2">
-          <button className="ls-btn" onClick={exportAll}><Download className="h-4 w-4" />Export</button>
-          {canType && <button className="ls-btn-primary" onClick={() => setAdding(true)}><Plus className="h-4 w-4" />New Entry (ECS Form)</button>}
-        </div>
-      </div>
+      <Toolbar right={<>
+        <TbButton icon={Download} onClick={exportAll}>Export</TbButton>
+        {canType && <TbButton icon={Plus} primary onClick={() => setAdding(true)}>New Entry (ECS Form)</TbButton>}
+      </>}>
+        <TbSearch value={q} onChange={setQ} placeholder="Search enquiry / dealer" width={220} />
+        <DateRange variant="tb" className="w-[175px]" label="Enquiry date range" from={range[0]} to={range[1]} onChange={(a, b) => setRange([a, b])} />
+        <Dropdown variant="tb" className="w-[185px]" value={step} onChange={setStep} placeholder="All steps"
+          options={p.steps.map((s) => ({ value: s.code, label: `Pending: ${s.name}` }))} />
+        <Dropdown variant="tb" className="w-[130px]" value={order} onChange={(v) => setOrder(v || 'DESC')} clearable={false}
+          options={[{ value: 'DESC', label: 'Newest first' }, { value: 'ASC', label: 'Oldest first' }]} />
+      </Toolbar>
       {loading && !rows ? <Spinner /> : !rows?.length ? <Empty /> : (
         <div className="max-h-[72vh] overflow-auto border border-slate-300 bg-white">
           <table className="border-separate border-spacing-0 text-[12px]" style={{ tableLayout: 'fixed', width: ['ROW', ...cols.map((c) => c.col)].reduce((a, c) => a + widthOf(c), 0) }}>

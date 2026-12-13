@@ -1,4 +1,5 @@
 // Dealer master (sheet: CLIENT DETAILS) – category and location of a new enquiry are filled from here.
+import { Toolbar, TbSearch, TbButton, TbNote } from './Toolbar.jsx';
 import { useState } from 'react';
 import { Plus, Pencil } from 'lucide-react';
 import { useApi, PageHeader, Card, Button, Spinner, Empty, Modal, Field, Select, Badge, ErrorBox, toast } from '../ui';
@@ -39,9 +40,11 @@ export default function ClientDetails() {
   const rows = (data || []).filter((d) => !q || Object.values(d).some((v) => String(v ?? '').toLowerCase().includes(q.toLowerCase())));
   return (
     <>
-      <PageHeader title="CLIENT DETAILS" subtitle={`${data.length} dealers · the enquiry form takes category and location from here`}
-        actions={can && <Button icon={Plus} onClick={() => setEdit({})}>New dealer</Button>} />
-      <Card bodyClass="" title={<input className="input !w-72" placeholder="Search dealer, city, contact…" value={q} onChange={(e) => setQ(e.target.value)} />}>
+      <Toolbar right={can && <TbButton icon={Plus} primary onClick={() => setEdit({})}>New dealer</TbButton>}>
+        <TbSearch value={q} onChange={setQ} placeholder="Search dealer, city, contact…" width={260} />
+        <TbNote>{rows.length} of {data.length} dealers · the enquiry form takes category and location from here</TbNote>
+      </Toolbar>
+      <Card bodyClass="">
         {!rows.length ? <Empty /> : (
           <div className="max-h-[70vh] overflow-auto">
             <table className="w-full">

@@ -1,4 +1,5 @@
 // "CRR - ECS FORM" tab (form responses, same columns as the Google Form sheet) and "Data" tab (step form responses).
+import { Toolbar, TbSearch, TbMonth, TbButton, TbNote } from './Toolbar.jsx';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Plus, ChevronLeft, ChevronRight } from 'lucide-react';
@@ -29,12 +30,11 @@ export function EcsForm() {
   const shown = rows.slice((page - 1) * 100, page * 100);
   return (
     <>
-      <div className="mb-3 flex flex-wrap items-center gap-2">
-        <input className="ls-input w-64" placeholder="Search enquiry no, dealer, consignee" value={q} onChange={(e) => setQ(e.target.value)} />
-        <input type="month" className="ls-input w-40" value={month} onChange={(e) => setMonth(e.target.value)} />
-        <span className="text-sm text-slate-500">{rows.length} responses</span>
-        {can && <button className="ls-btn-primary ml-auto" onClick={() => setAdding(true)}><Plus className="h-4 w-4" />New Entry (FMS SHEET 31 - VER-3 CRR ECS Form)</button>}
-      </div>
+      <Toolbar right={can && <TbButton icon={Plus} primary onClick={() => setAdding(true)} title="FMS SHEET 31 - VER-3 CRR ECS Form">New Entry (ECS Form)</TbButton>}>
+        <TbSearch value={q} onChange={setQ} placeholder="Search enquiry no, dealer, consignee" width={250} />
+        <TbMonth value={month} onChange={setMonth} />
+        <TbNote>{rows.length} responses</TbNote>
+      </Toolbar>
       {loading && !data ? <Spinner /> : !rows.length ? <Empty /> : (
         <div className="max-h-[70vh] overflow-auto border border-slate-300 bg-white">
           <table className="border-separate border-spacing-0 text-[12px]">
@@ -71,10 +71,10 @@ export function DataLog() {
   useEffect(() => { setPage(1); }, [q]);
   return (
     <>
-      <div className="mb-3 flex items-center gap-2">
-        <input className="ls-input w-64" placeholder="Search UID (enquiry no)" value={q} onChange={(e) => setQ(e.target.value)} />
-        <span className="text-sm text-slate-500">{data?.total ?? '…'} step updates (Looker "Click Here" form responses)</span>
-      </div>
+      <Toolbar>
+        <TbSearch value={q} onChange={setQ} placeholder="Search UID (enquiry no)" />
+        <TbNote>{data?.total ?? '…'} step updates (Looker "Click Here" form responses)</TbNote>
+      </Toolbar>
       {loading && !data ? <Spinner /> : !data?.rows.length ? <Empty /> : (
         <div className="max-h-[70vh] overflow-auto border border-slate-300 bg-white">
           <table className="w-full border-separate border-spacing-0 text-[12px]">

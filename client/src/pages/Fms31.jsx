@@ -18,9 +18,9 @@ export default function Fms31() {
   const { data: meta } = useApi('/fms/meta', []);
   return (
     <div className="flex min-h-full flex-col">
-      <div className="mb-4 flex items-center gap-4">
-        <h1 className="ls-title !py-1 !text-lg">FMS-31 (CRR VER: 3)</h1>
-        <span className="ls-box px-3 py-1 text-[12px] font-bold uppercase hover:bg-[#c5c7ee]">{TABS.find((t) => t[0] === tab)?.[1]}</span>
+      <div className="fms-head">
+        <h1 className="fms-title">FMS-31 (CRR VER: 3)</h1>
+        <span className="fms-tabname">{TABS.find((t) => t[0] === tab)?.[1]}</span>
       </div>
       <div className="flex-1">
         {!meta ? <Spinner /> : tab === 'fms' ? <FmsGrid meta={meta} />

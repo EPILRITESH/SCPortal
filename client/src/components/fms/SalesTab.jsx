@@ -1,5 +1,6 @@
 // ORDER SHEET SO / OPEN ORDER / CUT-REEL / CANCEL S0 tab: all sheet columns, add one row with a form,
 // or many rows from Excel / CSV / PDF / copy-paste. Formula columns (MONTH, WEEK NO., UID NO. …) fill themselves.
+import { Toolbar, TbSearch, TbMonth, TbButton, TbNote } from './Toolbar.jsx';
 import { useEffect, useMemo, useState } from 'react';
 import { Plus, Upload, Download, Pencil, Trash2, ChevronLeft, ChevronRight } from 'lucide-react';
 import { api, auth } from '../../api';
@@ -149,16 +150,15 @@ export default function SalesTab({ kind, tab }) {
   const pages = data ? Math.max(1, Math.ceil(data.total / 500)) : 1;
   return (
     <>
-      <div className="mb-3 flex flex-wrap items-center gap-2">
-        <input className="ls-input w-64" placeholder="Search any column" value={q} onChange={(e) => setQ(e.target.value)} />
-        <input type="month" className="ls-input w-40" value={month} onChange={(e) => setMonth(e.target.value)} />
-        <span className="text-sm text-slate-500">{data?.total ?? '…'} rows</span>
-        <div className="ml-auto flex gap-2">
-          <button className="ls-btn" onClick={exp}><Download className="h-4 w-4" />Export</button>
-          {can && <button className="ls-btn" onClick={() => setBulk(true)}><Upload className="h-4 w-4" />Bulk upload (Excel / CSV / PDF)</button>}
-          {can && <button className="ls-btn-primary" onClick={() => setForm({})}><Plus className="h-4 w-4" />Add row</button>}
-        </div>
-      </div>
+      <Toolbar right={<>
+        <TbButton icon={Download} onClick={exp}>Export</TbButton>
+        {can && <TbButton icon={Upload} onClick={() => setBulk(true)} title="Excel / CSV / PDF">Bulk upload</TbButton>}
+        {can && <TbButton icon={Plus} primary onClick={() => setForm({})}>Add row</TbButton>}
+      </>}>
+        <TbSearch value={q} onChange={setQ} placeholder="Search any column" />
+        <TbMonth value={month} onChange={setMonth} />
+        <TbNote>{data?.total ?? '…'} rows</TbNote>
+      </Toolbar>
       {loading && !data ? <Spinner /> : !data?.rows.length ? <Empty /> : (
         <div className="max-h-[70vh] overflow-auto border border-slate-300 bg-white">
           <table className="border-separate border-spacing-0 text-[12px]">

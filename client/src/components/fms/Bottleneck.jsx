@@ -1,4 +1,6 @@
 // CRR reports – replaces the BOTTLENECK tabs and the Looker Studio pages of FMS-31.
+import { Toolbar, TbSegment, TbNote } from './Toolbar.jsx';
+import { DateRange } from '../Dropdown.jsx';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useApi, PageHeader, Card, Stat, Spinner, Tabs, Field, Empty } from '../ui';
@@ -43,11 +45,14 @@ export default function Bottleneck() {
 
   return (
     <>
-      <PageHeader title="BOTTLENECK" subtitle={`${fmtDate(data.from, false)} – ${fmtDate(data.to, false)} · by enquiry date`}
-        actions={<div className="flex gap-2">
-          <Field label="From"><input type="date" className="input" value={range.from} onChange={(e) => setRange((r) => ({ ...r, from: e.target.value }))} /></Field>
-          <Field label="To"><input type="date" className="input" value={range.to} onChange={(e) => setRange((r) => ({ ...r, to: e.target.value }))} /></Field>
-        </div>} />
+      <Toolbar>
+        <DateRange variant="tb" className="w-[210px]" label="Enquiry date range" from={range.from} to={range.to} onChange={(a, b) => setRange({ from: a, to: b })} />
+        <TbSegment value={tab} onChange={setTab} options={[
+          { value: 'bottleneck', label: 'Bottleneck (monthly)' }, { value: 'weekly', label: 'Weekly' }, { value: 'scot', label: 'SCOT mix' },
+          { value: 'persons', label: 'Lead persons' }, { value: 'dealers', label: 'Dealers' }, { value: 'rescue', label: 'Rescue (overdue)' },
+        ]} />
+        <TbNote>{fmtDate(data.from, false)} – {fmtDate(data.to, false)} · by enquiry date</TbNote>
+      </Toolbar>
       <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
         <Stat label="Enquiries" value={data.totals.enquiries.toLocaleString('en-IN')} tone="indigo" />
         <Stat label="SALE DONE" value={data.totals.sales.toLocaleString('en-IN')} sub={`conversion ${pct(data.totals.sales, data.totals.enquiries)}`} tone="green" />
@@ -55,10 +60,6 @@ export default function Bottleneck() {
         <Stat label="Still open" value={data.totals.open.toLocaleString('en-IN')} tone="amber" />
         <Stat label="NP (no pickup) share" value={`${data.totals.np_pct}%`} tone="red" />
       </div>
-      <div className="mb-3"><Tabs value={tab} onChange={setTab} tabs={[
-        { value: 'bottleneck', label: 'Bottleneck (monthly)' }, { value: 'weekly', label: 'Weekly' }, { value: 'scot', label: 'SCOT mix' },
-        { value: 'persons', label: 'Lead persons' }, { value: 'dealers', label: 'Dealers' }, { value: 'rescue', label: 'Rescue (overdue)' },
-      ]} /></div>
 
       {tab === 'bottleneck' && (
         <Card title={`Plan vs actual per month (targets: ${t.enquiries} enquiries · ${t.meetings} meetings · ${t.negotiations} negotiations · ${t.sales} sales)`} bodyClass="">
