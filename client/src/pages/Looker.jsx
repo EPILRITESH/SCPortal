@@ -24,28 +24,33 @@ const fyTitle = () => { const d = new Date(); const y = d.getMonth() >= 3 ? d.ge
 const COLS = [['planned_at', 'Planned', 128], ['code', 'ENQUIRY NO.', 72], ['stepName', 'Step', 210], ['dealer', 'DEALER NAME', 200], ['consignee', 'CONSIGNEE NAME', 214],
   ['erf', 'ERF', 44], ['lhb', 'LHB', 84], ['lead', 'LEAD ASSIGNED TO', 92]];
 const PAGE = 100;
-const W = 1200; const H = 920; // report canvas + footer
+const W = 1200; // report canvas width
+const FOOT = 20; // "Data Last Updated" line under the canvas
+const MIN_H = 560; // smallest canvas height (header + filters + a few rows)
 
-/** the whole report always fits the screen: scale the 1200 × 920 canvas to the free width and height */
+/** fill the free width; the canvas height follows the free height (the table gets the rest and scrolls inside) */
 function useFit() {
   const ref = useRef(null);
-  const [scale, setScale] = useState(1);
+  const [fit, setFit] = useState({ scale: 1, h: 900 });
   useLayoutEffect(() => {
-    const fit = () => {
+    const run = () => {
       const el = ref.current;
       if (!el) return;
-      const top = el.getBoundingClientRect().top;
-      const w = el.parentElement.clientWidth;
-      const h = window.innerHeight - top - 10;
-      setScale(Math.max(0.4, Math.min(w / W, h / H)));
+      const cs = getComputedStyle(el.parentElement);
+      const availW = el.parentElement.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+      const availH = window.innerHeight - el.getBoundingClientRect().top - 10;
+      let scale = Math.floor(Math.min(availW / W, 1.6) * 1000) / 1000;
+      let h = availH / scale - FOOT;
+      if (h < MIN_H) { h = MIN_H; scale = Math.max(0.4, availH / (MIN_H + FOOT)); } // very short window: shrink a bit
+      setFit({ scale, h: Math.floor(h) });
     };
-    fit();
-    const ro = new ResizeObserver(fit);
+    run();
+    const ro = new ResizeObserver(run);
     ro.observe(ref.current.parentElement);
-    window.addEventListener('resize', fit);
-    return () => { ro.disconnect(); window.removeEventListener('resize', fit); };
+    window.addEventListener('resize', run);
+    return () => { ro.disconnect(); window.removeEventListener('resize', run); };
   }, []);
-  return [ref, scale];
+  return [ref, fit];
 }
 
 export default function Looker() {
@@ -76,12 +81,13 @@ export default function Looker() {
   useEffect(() => { setPage(1); }, [range, f, sort]);
   const shown = rows.slice((page - 1) * PAGE, page * PAGE);
   const at = (left, top, width, height) => ({ position: 'absolute', left, top, width, height });
-  const [fitRef, scale] = useFit();
+  const [fitRef, { scale, h: canvasH }] = useFit();
+  const tableH = canvasH - 226 - 52;
 
   return (
-    <div ref={fitRef} className="mx-auto overflow-hidden" style={{ width: W * scale, height: H * scale }}>
-      <div style={{ width: W, height: H, transform: `scale(${scale})`, transformOrigin: 'top left' }}>
-      <div className="lk-canvas">
+    <div ref={fitRef} className="mx-auto overflow-hidden" style={{ width: W * scale, height: (canvasH + FOOT) * scale }}>
+      <div style={{ width: W, height: canvasH + FOOT, transform: `scale(${scale})`, transformOrigin: 'top left' }}>
+      <div className="lk-canvas" style={{ height: canvasH }}>
         {/* TOTAL ENQUIRY NO. */}
         <div className="lk-count-label" style={{ ...at(32, 8), textAlign: 'center', width: 180 }}>TOTAL ENQUIRY NO.</div>
         <div className="lk-count" style={at(22, 34, 198, 34)}>{data ? rows.length : ''}</div>
@@ -95,7 +101,7 @@ export default function Looker() {
         <div style={at(508, 126, 200, 44)}><MultiDropdown className="h-full w-full" label="LEAD ASSIGNED TO" values={f.lead} onChange={(v) => setF({ ...f, lead: v })} {...optsOf('lead')} /></div>
         <div style={at(772, 126, 224, 44)}><MultiDropdown className="h-full w-full" label="Step" values={f.stepName} onChange={(v) => setF({ ...f, stepName: v })} {...optsOf('stepName')} /></div>
         {/* table */}
-        <div className="lk-table-wrap" style={at(18, 226, 1170, 574)}>
+        <div className="lk-table-wrap" style={at(18, 226, 1170, tableH)}>
           <table className="lk-table">
             <colgroup><col style={{ width: 42 }} />{COLS.map(([k, , w]) => <col key={k} style={{ width: w }} />)}<col style={{ width: 84 }} /></colgroup>
             <thead><tr>
@@ -124,7 +130,7 @@ export default function Looker() {
           </table>
         </div>
         {/* pager */}
-        <div className="lk-pager" style={{ right: 26, top: 808 }}>
+        <div className="lk-pager" style={{ right: 26, top: 226 + tableH + 8 }}>
           <span>{rows.length ? (page - 1) * PAGE + 1 : 0} - {Math.min(page * PAGE, rows.length)} / {rows.length}</span>
           <button disabled={page <= 1} onClick={() => setPage(page - 1)} className="disabled:opacity-30"><ChevronLeft className="h-4 w-4" /></button>
           <button disabled={page * PAGE >= rows.length} onClick={() => setPage(page + 1)} className="disabled:opacity-30"><ChevronRight className="h-4 w-4" /></button>

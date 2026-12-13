@@ -56,7 +56,7 @@ body { @apply bg-white text-slate-800 antialiased; }
 .ls-input { @apply rounded-sm border border-slate-800 bg-[#c5c7ee] text-slate-900 shadow-[0_1px_2px_rgba(0,0,0,.35)] transition hover:bg-[#b7baea] h-[38px] px-3 text-[12px] outline-none placeholder:text-slate-600 hover:bg-[#c5c7ee] focus:ring-2 focus:ring-indigo-600/50; }
 
 /* ---- Looker report (exact copy of the FMS-31 Looker Studio report, canvas 1200 px) ---- */
-.lk-canvas { width: 1200px; height: 900px; position: relative; margin: 0 auto; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.18);
+.lk-canvas { width: 1200px; position: relative; margin: 0 auto; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.18);
   font-family: Roboto, Arial, "Helvetica Neue", sans-serif; color: #000; }
 .lk-box { background: #c5c8ec; border: 1px solid #1f1f1f; box-shadow: 1px 2px 2px rgba(0,0,0,.45); color: #000; }
 .lk-box:hover { background: #bcbfe9; }
