@@ -18,9 +18,9 @@ export default function Fms31() {
   const { data: meta } = useApi('/fms/meta', []);
   return (
     <div className="flex min-h-full flex-col">
-      <div className="mb-3 flex items-baseline gap-3">
-        <h1 className="text-lg font-bold text-slate-800">FMS-31 (CRR VER: 3)</h1>
-        <span className="text-xs text-slate-500">{TABS.find((t) => t[0] === tab)?.[1]}</span>
+      <div className="mb-4 flex items-center gap-4">
+        <h1 className="ls-title !py-1 !text-lg">FMS-31 (CRR VER: 3)</h1>
+        <span className="ls-box px-3 py-1 text-[12px] font-bold uppercase hover:bg-[#c5c7ee]">{TABS.find((t) => t[0] === tab)?.[1]}</span>
       </div>
       <div className="flex-1">
         {!meta ? <Spinner /> : tab === 'fms' ? <FmsGrid meta={meta} />
@@ -29,10 +29,10 @@ export default function Fms31() {
               : tab === 'client' ? <ClientDetails /> : <Bottleneck />}
       </div>
       {/* sheet-style tab bar at the bottom */}
-      <div className="sticky bottom-0 z-20 mt-3 flex gap-0.5 overflow-x-auto border-t border-slate-300 bg-slate-100 px-1 pt-1">
+      <div className="sticky bottom-0 z-20 mt-3 flex gap-1 overflow-x-auto border-t-2 border-[#3949ab] bg-slate-100 px-1 pt-1">
         {TABS.map(([k, label]) => (
           <button key={k} onClick={() => setSp({ tab: k })}
-            className={`whitespace-nowrap rounded-t px-3 py-1.5 text-xs font-semibold ${tab === k ? 'bg-white text-indigo-700 shadow' : 'text-slate-600 hover:bg-slate-200'}`}>{label}</button>
+            className={`whitespace-nowrap rounded-t px-3 py-1.5 text-xs font-bold ${tab === k ? 'bg-[#3949ab] text-white shadow' : 'border border-b-0 border-slate-400 bg-[#c5c7ee] text-slate-800 hover:bg-[#b7baea]'}`}>{label}</button>
         ))}
       </div>
     </div>

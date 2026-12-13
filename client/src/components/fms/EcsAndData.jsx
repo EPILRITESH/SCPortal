@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Plus, ChevronLeft, ChevronRight } from 'lucide-react';
 import { auth } from '../../api';
-import { useApi, Button, Spinner, Empty } from '../ui';
+import { useApi, Spinner, Empty } from '../ui';
 import { useConfig } from '../../config';
 import RecordForm from '../RecordForm';
 import { sheetDate } from './util';
@@ -30,17 +30,17 @@ export function EcsForm() {
   return (
     <>
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        <input className="input !w-64" placeholder="Search enquiry no, dealer, consignee" value={q} onChange={(e) => setQ(e.target.value)} />
-        <input type="month" className="input !w-40" value={month} onChange={(e) => setMonth(e.target.value)} />
+        <input className="ls-input w-64" placeholder="Search enquiry no, dealer, consignee" value={q} onChange={(e) => setQ(e.target.value)} />
+        <input type="month" className="ls-input w-40" value={month} onChange={(e) => setMonth(e.target.value)} />
         <span className="text-sm text-slate-500">{rows.length} responses</span>
-        {can && <Button className="ml-auto" icon={Plus} onClick={() => setAdding(true)}>New Entry (FMS SHEET 31 - VER-3 CRR ECS Form)</Button>}
+        {can && <button className="ls-btn-primary ml-auto" onClick={() => setAdding(true)}><Plus className="h-4 w-4" />New Entry (FMS SHEET 31 - VER-3 CRR ECS Form)</button>}
       </div>
       {loading && !data ? <Spinner /> : !rows.length ? <Empty /> : (
         <div className="max-h-[70vh] overflow-auto border border-slate-300 bg-white">
           <table className="border-separate border-spacing-0 text-[12px]">
             <thead className="sticky top-0 z-10"><tr>{ECS.map(([h]) => <th key={h} className="whitespace-nowrap border-b border-r border-slate-400 bg-[#fff2cc] px-2 py-1.5 text-[11px] font-bold uppercase">{label(h)}</th>)}</tr></thead>
             <tbody>{shown.map((r) => (
-              <tr key={r.id} className="hover:bg-sky-50/60">
+              <tr key={r.id} className="odd:bg-[#eef4fc] hover:!bg-[#c9def7]">
                 {ECS.map(([h, fn]) => (
                   <td key={h} className="whitespace-nowrap border-b border-r border-slate-200 px-2 py-1">
                     {fn ? fn(r) : <><Link className="link" to={`/p/crr/${r.id}`}>{r.code}</Link>{can && <button className="ml-2 text-[10px] text-slate-400 underline" onClick={() => setEdit(r)}>edit</button>}</>}
@@ -72,7 +72,7 @@ export function DataLog() {
   return (
     <>
       <div className="mb-3 flex items-center gap-2">
-        <input className="input !w-64" placeholder="Search UID (enquiry no)" value={q} onChange={(e) => setQ(e.target.value)} />
+        <input className="ls-input w-64" placeholder="Search UID (enquiry no)" value={q} onChange={(e) => setQ(e.target.value)} />
         <span className="text-sm text-slate-500">{data?.total ?? '…'} step updates (Looker "Click Here" form responses)</span>
       </div>
       {loading && !data ? <Spinner /> : !data?.rows.length ? <Empty /> : (
@@ -80,7 +80,7 @@ export function DataLog() {
           <table className="w-full border-separate border-spacing-0 text-[12px]">
             <thead className="sticky top-0"><tr>{['UID', 'Step-Code', 'Timestamp', 'Status', 'Next Follow up Date', 'Remark', 'By'].map((h) => <th key={h} className="border-b border-r border-slate-400 bg-[#d9ead3] px-2 py-1.5 text-left text-[11px] font-bold">{h}</th>)}</tr></thead>
             <tbody>{data.rows.map((r, i) => (
-              <tr key={i}>{[r.uid, r.step, sheetDate(r.ts), r.status, sheetDate(r.next_date), r.remark, r.by_name || 'Sheet'].map((v, j) => <td key={j} className="whitespace-nowrap border-b border-r border-slate-200 px-2 py-1">{v}</td>)}</tr>
+              <tr key={i} className="odd:bg-[#eef4fc] hover:bg-[#c9def7]">{[r.uid, r.step, sheetDate(r.ts), r.status, sheetDate(r.next_date), r.remark, r.by_name || 'Sheet'].map((v, j) => <td key={j} className="whitespace-nowrap border-b border-r border-slate-200 px-2 py-1">{v}</td>)}</tr>
             ))}</tbody>
           </table>
         </div>

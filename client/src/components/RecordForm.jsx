@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { api } from '../api';
 import { Modal, Button, Field, ErrorBox, toast, useApi } from './ui';
 import { FieldInput, useMasters } from './fields';
+import { Dropdown } from './Dropdown';
 
 export default function RecordForm({ proc, record, defaults = {}, onClose, onSaved }) {
   const [f, setF] = useState(record?.fields || defaults);
@@ -41,10 +42,8 @@ export default function RecordForm({ proc, record, defaults = {}, onClose, onSav
             {proc.fields.filter((fd) => (fd.section || 1) === sec).map((fd) => (
               <Field key={fd.key} label={`${fd.label}${fd.required ? ' *' : ''}`} className={fd.type === 'textarea' ? 'sm:col-span-2' : ''}>
                 {fd.key === 'dealer' && dealers ? (
-                  <>
-                    <input className="input" list="dealer-list" value={vals.dealer || ''} placeholder="Type to search dealer" onChange={(e) => change('dealer', e.target.value.toUpperCase())} />
-                    <datalist id="dealer-list">{dealers.filter((d) => d.active).map((d) => <option key={d.id} value={d.name}>{d.location}</option>)}</datalist>
-                  </>
+                  <Dropdown value={vals.dealer || ''} placeholder="Select dealer" allowCustom onChange={(v) => change('dealer', v)}
+                    options={dealers.filter((d) => d.active).map((d) => ({ value: d.name, label: d.name, hint: d.location }))} />
                 ) : <FieldInput field={fd} value={vals[fd.key]} masters={masters} onChange={(v) => change(fd.key, v)} />}
               </Field>
             ))}

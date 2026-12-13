@@ -4,7 +4,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Download, ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 import { api, auth } from '../../api';
-import { useApi, Tabs, Spinner, Empty, Button, toast } from '../ui';
+import { useApi, Spinner, Empty, toast } from '../ui';
+import { Dropdown, DateRange } from '../Dropdown';
 import { useMasters } from '../fields';
 import { useConfig } from '../../config';
 import StepModal from '../StepModal';
@@ -21,43 +22,72 @@ const WIDE = { A: 150, B: 92, C: 92, D: 220, E: 220, N: 140, O: 140, U: 140, V: 
 const FROZEN = ['ROW', 'A', 'B', 'C'];
 const widthOf = (c) => (c === 'ROW' ? 44 : WIDE[c] || 110);
 
+const LISTS = { BO: ['YES', 'NO'] };
+// dropdown order = the sheet's Data validation lists (R, S, T); values added later in Settings come after
+const SHEET_ORDER = {
+  R: ['ORD', 'NP', 'PF', 'PR', 'PD', 'PQC', 'NO', 'PQTY', 'GC', 'PI', 'ANO'],
+  S: ['GOLDEN', 'CRR EXPORT', 'OTHER', 'GC', 'CADBURY', '28 BF', 'SUPER DC', '22 , 24 BF', '24 bf( NATURAL)', '22 BF (NATURAL)', '20,22 BF (NATURAL)', 'NATURAL', '20 BF', '18 /20 BF NATURAL', '18 BF NATURAL', '28 BF NATURAL'],
+  T: ['S1', 'S2', 'CHANDANI', 'MUSKAN', 'KAMINI', 'OSR1', 'OSR2'],
+};
+const inSheetOrder = (col, list) => {
+  const o = SHEET_ORDER[col];
+  if (!o) return list;
+  const rank = (x) => { const i = o.indexOf(x); return i < 0 ? 999 : i; };
+  return [...list].sort((a, b) => rank(a) - rank(b));
+};
+const DATE_EDIT = ['BA', 'BL', 'BN'];
+
+/** manual sheet column: dropdown always visible (SCOT TYPE, Runs, LEAD ASSIGNED TO, C7/D7), date / text on click */
 function EditCell({ col, value, field, masters, onSave }) {
   const [editing, setEditing] = useState(false);
-  const opts = col === 'BO' ? ['YES', 'NO'] : field?.master ? masters(field.master) : null;
+  const opts = LISTS[col] || (field?.master ? inSheetOrder(col, masters(field.master)) : field?.options) || null;
+  if (opts) return <Dropdown size="sm" value={value || ''} options={opts} placeholder="" onChange={(v) => onSave(v)} />;
   if (!editing) {
-    return <div className="min-h-[18px] cursor-text rounded px-0.5 hover:bg-yellow-100" title="Click to type" onClick={() => setEditing(true)}>{fmsCell(col, value)}</div>;
+    return <div className="min-h-[18px] cursor-text truncate rounded px-0.5 hover:bg-yellow-100" title={value ? String(value) : 'Click to type'} onClick={() => setEditing(true)}>{fmsCell(col, value)}</div>;
   }
   const done = (v) => { setEditing(false); if ((v ?? '') !== (value ?? '')) onSave(v); };
-  if (opts) {
-    return (
-      <select autoFocus className="w-full rounded border border-indigo-400 bg-white text-[12px]" defaultValue={value || ''} onBlur={(e) => done(e.target.value)} onChange={(e) => done(e.target.value)}>
-        <option value="" />{opts.map((o) => <option key={o}>{o}</option>)}
-      </select>
-    );
-  }
-  const date = ['BA', 'BL', 'BN'].includes(col);
-  return <input autoFocus type={date ? 'date' : 'text'} className="w-full rounded border border-indigo-400 px-1 text-[12px]" defaultValue={value || ''}
+  return <input autoFocus type={DATE_EDIT.includes(col) ? 'date' : 'text'} className="w-full rounded border border-indigo-500 px-1 text-[12px]" defaultValue={value || ''}
     onBlur={(e) => done(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') e.target.blur(); if (e.key === 'Escape') setEditing(false); }} />;
+}
+
+// conditional colours copied from the Google Sheet (Format → Conditional formatting of "FMS - 31 CRR")
+const PAIRS = { Q: ['N', 'O'], X: ['U', 'V'], AD: ['Y', 'Z'] };
+function sheetColour(col, r, dream, today) {
+  if (PAIRS[col]) {
+    const [pl, ac] = PAIRS[col];
+    if (!r[pl]) return '';
+    if (r[ac]) return r[ac] > r[pl] ? 'bg-[#f4c7c3]' : '';  // done after the planned time → red
+    return 'bg-[#fce8b2]';                                     // planned, not done yet → yellow
+  }
+  if (col === 'AE') return r.AE === 'SALE DONE' ? 'bg-[#b6d7a8]' : r.AE === 'NOT SALE' ? 'bg-[#e06666]' : '';
+  if (col === 'E') return dream.has(String(r.E || '').trim().toUpperCase()) ? 'bg-[#00ff00]' : '';  // consignee is a Dream Client
+  if (col === 'C') {                                                                                // comment (AK) given → yellow
+    const ak = String(r.AK ?? '').trim();
+    if (!ak) return '';
+    return /^\d{4}-\d{2}-\d{2}/.test(ak) && ak.slice(0, 10) <= today ? '' : 'bg-[#ffff00]';
+  }
+  return '';
 }
 
 export default function FmsGrid({ meta }) {
   const { proc } = useConfig();
   const p = proc('crr');
   const masters = useMasters();
-  const [status, setStatus] = useState('all');
   const [q, setQ] = useState('');
-  const [month, setMonth] = useState('');
+  const [range, setRange] = useState(['', '']);
   const [step, setStep] = useState('');
   const [order, setOrder] = useState('DESC');
   const [page, setPage] = useState(1);
   const [task, setTask] = useState(null);
   const [adding, setAdding] = useState(false);
   const [rows, setRows] = useState(null);
-  const qs = `status=${status}&q=${encodeURIComponent(q)}&month=${month}&step=${step}&order=${order}`;
+  const qs = `q=${encodeURIComponent(q)}&from=${range[0]}&to=${range[1]}&step=${step}&order=${order}`;
   const { data, loading, reload } = useApi(`/fms/crr?${qs}&page=${page}&size=100`, [qs, page]);
   useEffect(() => { setPage(1); }, [qs]);
   useEffect(() => { if (data) setRows(data.rows); }, [data]);
   const role = auth.user?.role;
+  const dream = useMemo(() => new Set(masters('dream_client').map((x) => x.trim().toUpperCase())), [masters]);
+  const today = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);
   const canType = role === 'admin' || role === 'sc';
   const fieldOf = (col) => p.fields.find((f) => f.key === meta.edit[col]);
 
@@ -96,17 +126,16 @@ export default function FmsGrid({ meta }) {
 
   return (
     <>
-      <div className="mb-3 flex flex-wrap items-center gap-2">
-        <Tabs value={status} onChange={setStatus} tabs={[{ value: 'all', label: 'All' }, { value: 'open', label: 'Open' }, { value: 'closed', label: 'Closed' }]} />
-        <input className="input !w-56" placeholder="Search enquiry no, dealer, consignee" value={q} onChange={(e) => setQ(e.target.value)} />
-        <input type="month" className="input !w-40" title="Enquiry month" value={month} onChange={(e) => setMonth(e.target.value)} />
-        <select className="input !w-48" value={step} onChange={(e) => setStep(e.target.value)}>
-          <option value="">Pending at any step</option>{p.steps.map((s) => <option key={s.code} value={s.code}>Pending: {s.name}</option>)}
-        </select>
-        <Button variant="secondary" size="sm" onClick={() => setOrder(order === 'DESC' ? 'ASC' : 'DESC')}>{order === 'DESC' ? 'Newest first' : 'Sheet order'}</Button>
+      <div className="mb-3 flex flex-wrap items-center gap-3">
+        <input className="ls-input w-64" placeholder="Search enquiry no, dealer, consignee" value={q} onChange={(e) => setQ(e.target.value)} />
+        <DateRange label="Enquiry date range" from={range[0]} to={range[1]} onChange={(a, b) => setRange([a, b])} />
+        <div className="w-60"><Dropdown value={step} onChange={setStep} placeholder="All steps" className="ls-box !h-[38px] !min-h-0 !rounded-sm !text-[12px]"
+          options={p.steps.map((s) => ({ value: s.code, label: `Pending: ${s.name}` }))} /></div>
+        <div className="w-40"><Dropdown value={order} onChange={(v) => setOrder(v || 'DESC')} clearable={false} className="ls-box !h-[38px] !min-h-0 !rounded-sm !text-[12px]"
+          options={[{ value: 'DESC', label: 'Newest first' }, { value: 'ASC', label: 'Oldest first' }]} /></div>
         <div className="ml-auto flex gap-2">
-          <Button variant="secondary" icon={Download} onClick={exportAll}>Export</Button>
-          {canType && <Button icon={Plus} onClick={() => setAdding(true)}>New Entry (ECS Form)</Button>}
+          <button className="ls-btn" onClick={exportAll}><Download className="h-4 w-4" />Export</button>
+          {canType && <button className="ls-btn-primary" onClick={() => setAdding(true)}><Plus className="h-4 w-4" />New Entry (ECS Form)</button>}
         </div>
       </div>
       {loading && !rows ? <Spinner /> : !rows?.length ? <Empty /> : (
@@ -123,7 +152,7 @@ export default function FmsGrid({ meta }) {
                 {groups.map((g, i) => {
                   const firstCol = cols[groups.slice(0, i).reduce((s, x) => s + x.span, 0)].col;
                   return <th key={i} colSpan={g.span} className={`border-b border-r border-slate-400 px-2 py-1 text-left font-bold ${BAND[g.name] || 'bg-slate-50'}`}>
-                    <span>{g.name}{firstCol === 'N' || firstCol === 'T' || firstCol === 'Y' ? ' · SAME DAY' : ''}</span>
+                    <span className="sticky inline-block" style={{ left: left + 6 }}>{g.name}{firstCol === 'N' || firstCol === 'T' || firstCol === 'Y' ? ' · SAME DAY' : ''}</span>
                   </th>;
                 })}
               </tr>
@@ -143,7 +172,7 @@ export default function FmsGrid({ meta }) {
                     const v = r[c.col];
                     const base = 'border-b border-r border-slate-200 px-1 py-1 truncate';
                     const st = c.col in leftOf ? 'bg-white' : '';
-                    if (c.col === 'C') return <td key="C" className={`${base} ${st}`} style={sticky('C')}><Link className="link" to={`/p/crr/${r.id}`}>{v}</Link></td>;
+                    if (c.col === 'C') return <td key="C" className={`${base} ${sheetColour('C', r, dream, today) || st}`} style={sticky('C')}><Link className="link" to={`/p/crr/${r.id}`}>{v}</Link></td>;
                     if (STEP_OF[c.col]) {
                       const pend = r.pending[STEP_OF[c.col]];
                       return <td key={c.col} className={`${base} text-center`}>
@@ -154,9 +183,7 @@ export default function FmsGrid({ meta }) {
                     if (meta.edit[c.col] && canType) {
                       return <td key={c.col} className={`${base} !overflow-visible bg-[#fffbea]`}><EditCell col={c.col} value={v} field={fieldOf(c.col)} masters={masters} onSave={(nv) => save(r, c.col, nv)} /></td>;
                     }
-                    const late = ['Q', 'X', 'AD'].includes(c.col) && Number(v) < 0;
-                    const tone = c.col === 'AE' ? (v === 'SALE DONE' ? 'bg-emerald-100 font-semibold text-emerald-800' : v ? 'text-slate-500' : '')
-                      : c.col === 'AV' && v === 'DUPLICATE' ? 'bg-rose-100 text-rose-700' : late ? 'bg-rose-100 font-semibold text-rose-700' : '';
+                    const tone = sheetColour(c.col, r, dream, today) || (c.col === 'AE' && v ? 'font-semibold' : '');
                     return <td key={c.col} title={String(v ?? '')} className={`${base} ${st} ${tone} ${typeof v === 'number' ? 'text-right tabular-nums' : ''}`} style={sticky(c.col)}>{fmsCell(c.col, v)}</td>;
                   })}
                 </tr>

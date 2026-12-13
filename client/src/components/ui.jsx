@@ -1,3 +1,4 @@
+import { Dropdown } from './Dropdown';
 import { useEffect, useState, useCallback } from 'react';
 import { X, Loader2, Inbox } from 'lucide-react';
 import { api } from '../api';
@@ -101,15 +102,11 @@ export function Field({ label, children, hint, className = '' }) {
   );
 }
 
-export function Select({ options = [], placeholder, ...p }) {
-  return (
-    <select className="input" {...p}>
-      {placeholder !== undefined && <option value="">{placeholder}</option>}
-      {options.map((o) => (typeof o === 'string' ? <option key={o} value={o}>{o}</option> : <option key={o.value} value={o.value}>{o.label}</option>))}
-    </select>
-  );
+/** every dropdown of the portal: same searchable dropdown (onChange still gets { target: { value } }) */
+export function Select({ options = [], placeholder, value, onChange, disabled, className, size, allowCustom }) {
+  return <Dropdown value={value} options={options} placeholder={placeholder || '— select —'} clearable={placeholder !== undefined} disabled={disabled}
+    className={className} size={size} allowCustom={allowCustom} onChange={(v) => onChange?.({ target: { value: v } })} />;
 }
-
 export const Spinner = ({ label = 'Loading…' }) => (
   <div className="flex items-center justify-center gap-2 p-10 text-sm text-slate-500"><Loader2 className="h-5 w-5 animate-spin" />{label}</div>
 );

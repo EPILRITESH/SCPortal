@@ -28,12 +28,8 @@ function RowForm({ kind, tab, row, onClose, onSaved }) {
         {inputs.map((c) => (
           <Field key={c.col} label={`${c.col} · ${c.label}${c.req ? ' *' : ''}`}>
             {c.options ? <Select value={f[c.col] ?? ''} placeholder="" onChange={(e) => setF({ ...f, [c.col]: e.target.value })} options={c.options} />
-              : c.master ? (
-                <>
-                  <input className="input" list={`dl-${c.col}`} value={f[c.col] ?? ''} onChange={(e) => setF({ ...f, [c.col]: e.target.value.toUpperCase() })} />
-                  <datalist id={`dl-${c.col}`}>{masters(c.master).map((m) => <option key={m} value={m} />)}</datalist>
-                </>
-              ) : <input className="input" type={c.type === 'date' ? 'date' : c.type === 'number' ? 'number' : 'text'} value={f[c.col] ?? ''} onChange={(e) => setF({ ...f, [c.col]: e.target.value })} />}
+              : c.master ? <Select allowCustom placeholder="" value={f[c.col] ?? ''} onChange={(e) => setF({ ...f, [c.col]: e.target.value })} options={masters(c.master)} />
+               : <input className="input" type={c.type === 'date' ? 'date' : c.type === 'number' ? 'number' : 'text'} value={f[c.col] ?? ''} onChange={(e) => setF({ ...f, [c.col]: e.target.value })} />}
           </Field>
         ))}
       </div>
@@ -154,13 +150,13 @@ export default function SalesTab({ kind, tab }) {
   return (
     <>
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        <input className="input !w-64" placeholder="Search any column" value={q} onChange={(e) => setQ(e.target.value)} />
-        <input type="month" className="input !w-40" value={month} onChange={(e) => setMonth(e.target.value)} />
+        <input className="ls-input w-64" placeholder="Search any column" value={q} onChange={(e) => setQ(e.target.value)} />
+        <input type="month" className="ls-input w-40" value={month} onChange={(e) => setMonth(e.target.value)} />
         <span className="text-sm text-slate-500">{data?.total ?? '…'} rows</span>
         <div className="ml-auto flex gap-2">
-          <Button variant="secondary" icon={Download} onClick={exp}>Export</Button>
-          {can && <Button variant="secondary" icon={Upload} onClick={() => setBulk(true)}>Bulk upload (Excel / CSV / PDF)</Button>}
-          {can && <Button icon={Plus} onClick={() => setForm({})}>Add row</Button>}
+          <button className="ls-btn" onClick={exp}><Download className="h-4 w-4" />Export</button>
+          {can && <button className="ls-btn" onClick={() => setBulk(true)}><Upload className="h-4 w-4" />Bulk upload (Excel / CSV / PDF)</button>}
+          {can && <button className="ls-btn-primary" onClick={() => setForm({})}><Plus className="h-4 w-4" />Add row</button>}
         </div>
       </div>
       {loading && !data ? <Spinner /> : !data?.rows.length ? <Empty /> : (
@@ -172,8 +168,8 @@ export default function SalesTab({ kind, tab }) {
             </thead>
             <tbody>
               {data.rows.map((r) => (
-                <tr key={r.id} className="hover:bg-sky-50/60">
-                  {tab.cols.map((c) => <td key={c.col} className={`whitespace-nowrap border-b border-r border-slate-200 px-2 py-1 ${c.type === 'number' ? 'text-right tabular-nums' : ''} ${c.in ? '' : 'bg-slate-50/60'}`}>{salesCell(c, r[c.col])}</td>)}
+                <tr key={r.id} className="odd:bg-[#eef4fc] hover:!bg-[#c9def7]">
+                  {tab.cols.map((c) => <td key={c.col} className={`whitespace-nowrap border-b border-r border-slate-200 px-2 py-1 ${c.type === 'number' ? 'text-right tabular-nums' : ''}`}>{salesCell(c, r[c.col])}</td>)}
                   <td className="whitespace-nowrap border-b border-slate-200 px-1">
                     {can && <button className="p-1 text-slate-400 hover:text-slate-700" title="Edit" onClick={() => setForm(r)}><Pencil className="h-3.5 w-3.5" /></button>}
                     {role === 'admin' && <button className="p-1 text-slate-400 hover:text-rose-600" title="Delete" onClick={() => del(r)}><Trash2 className="h-3.5 w-3.5" /></button>}

@@ -39,3 +39,18 @@ body { @apply bg-white text-slate-800 antialiased; }
 .fms-actual-head { background: #6aa84f; color: #fff; }
 .fms-late { background: #f4cccc; }
 .fms-late-head { background: #e6907a; color: #000; }
+
+/* Looker Studio look (FMS-31 report): lavender controls, green title bar, blue table header, light-blue striped rows */
+.ls-box { @apply rounded-sm border border-slate-800 bg-[#c5c7ee] text-slate-900 shadow-[0_1px_2px_rgba(0,0,0,.35)] transition hover:bg-[#b7baea]; }
+.ls-title { @apply border border-slate-900/30 bg-[#3a9440] px-6 py-1.5 text-center text-xl font-extrabold text-black underline decoration-2 underline-offset-4 shadow-[0_1px_3px_rgba(0,0,0,.4)]; }
+.ls-count { @apply rounded-sm border border-slate-800 bg-[#c5c7ee] px-6 text-center text-2xl font-medium leading-9 text-slate-900; }
+.ls-table { @apply w-full border-collapse text-[12px]; }
+.ls-table thead th { @apply sticky top-0 z-[1] bg-[#3949ab] px-2 py-2 text-center text-[11.5px] font-bold leading-tight text-white; }
+.ls-table tbody td { @apply whitespace-nowrap px-2 py-[5px] text-center text-[11.5px]; }
+.ls-table tbody tr:nth-child(odd) td { background: #c9def7; }
+.ls-table tbody tr:nth-child(even) td { background: #ffffff; }
+.ls-table tbody tr:hover td { background: #a9c8f0; }
+.ls-page { @apply rounded-md border border-slate-200 bg-white p-5 shadow-[0_2px_10px_rgba(0,0,0,.08)]; }
+.ls-btn { @apply rounded-sm border border-slate-800 bg-[#c5c7ee] text-slate-900 shadow-[0_1px_2px_rgba(0,0,0,.35)] transition hover:bg-[#b7baea] inline-flex h-[38px] items-center gap-2 px-3 text-[12px] font-semibold uppercase; }
+.ls-btn-primary { @apply inline-flex h-[38px] items-center gap-2 rounded-sm border border-slate-900 bg-[#3a9440] px-3 text-[12px] font-bold uppercase text-white shadow-[0_1px_2px_rgba(0,0,0,.35)] hover:bg-[#2f7d35]; }
+.ls-input { @apply rounded-sm border border-slate-800 bg-[#c5c7ee] text-slate-900 shadow-[0_1px_2px_rgba(0,0,0,.35)] transition hover:bg-[#b7baea] h-[38px] px-3 text-[12px] outline-none placeholder:text-slate-600 hover:bg-[#c5c7ee] focus:ring-2 focus:ring-indigo-600/50; }

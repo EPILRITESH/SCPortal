@@ -131,7 +131,7 @@ export default {
   defaultMasters: {
     scot: SCOT,
     runs: ['GOLDEN', 'CRR EXPORT', 'OTHER', 'GC', 'CADBURY', '28 BF', 'SUPER DC', '22 , 24 BF', '24 bf( NATURAL)', '22 BF (NATURAL)', '20,22 BF (NATURAL)', 'NATURAL', '20 BF', '18 /20 BF NATURAL', '18 BF NATURAL', '28 BF NATURAL', 'CUTREEL', 'MUHURAT'],
-    lead_person: ['CHANDANI', 'PRIYANKA', 'MUSKAN', 'KAMINI', 'S1', 'S2', 'OSR1', 'OSR2'],
+    lead_person: ['S1', 'S2', 'CHANDANI', 'MUSKAN', 'KAMINI', 'OSR1', 'OSR2'],
     lhb: ['CHANDANI', 'PRIYANKA', 'JOHN'],
   },
 };
