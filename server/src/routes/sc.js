@@ -246,4 +246,40 @@ r.get('/reports/crr', async (req, res) => {
   });
 });
 
+// ---------------------------------------------------------------------------
+// SC - CRR DECK (the old Looker Studio report): raw rows, the browser builds every page from them
+// ---------------------------------------------------------------------------
+const DECK_C7 = { 'Dec.25': 0, 'Jan.26': 69, 'Feb.26': 25, 'Mar.26': 21, 'Apr.26': 28, 'May.26': 17, 'Jun.26': 32, 'Jul.26': 20, 'Aug.26': 23, 'Sep.26': 20, 'Oct.26': 59, 'Nov.26': 91, 'Dec.26': 18 };
+async function deckSettings() {
+  const t = await setting('deck_targets'); const c = await setting('deck_c7');
+  return { targets: t ? JSON.parse(t) : {}, c7: c ? JSON.parse(c) : DECK_C7 };
+}
+const d10 = (v) => (v ? String(v).slice(0, 10) : '');
+r.get('/deck/data', async (req, res) => {
+  const rows = await fmsRows(`process='crr'`, [], { limit: 100000, offset: 0, order: 'ASC' });
+  const e = rows.map((x) => ({
+    c: x.C, d: d10(x.B), dl: x.D || '', cn: x.E || '', erf: x.K || '', src: x.M || '', ty: x.I || '', m: d10(x.O), l: d10(x.V), n: d10(x.Z), s4: d10(x.BG),
+    scot: x.R || '', crr: x.AP || '', sp: x.AR || '', ao: x.AS || '', sd: x.AE === 'SALE DONE' ? 1 : 0, ok: x.AV === 'OK' ? 1 : 0,
+    ag: +x.AG || 0, bj: +x.BJ || 0, bh: +x.BH || 0, bi: +x.BI || 0, bk: +x.BK || 0, np: d10(x.N), yp: d10(x.Y), ab: d10(x.AB), st: x.status,
+  }));
+  const sales = async (kind, cols) => (await all('SELECT cols FROM sales_rows WHERE kind=? ORDER BY doc_date, id', kind))
+    .map((x) => { const o = JSON.parse(x.cols || '{}'); return cols.map((k) => (k === 'A' ? d10(o.A) : o[k] ?? '')); });
+  res.json({
+    e,
+    so: await sales('so', ['A', 'C', 'F', 'K', 'P', 'Q']),
+    open: await sales('open', ['A', 'B', 'D', 'E', 'F', 'G', 'H', 'J', 'K', 'N', 'O']),
+    cut: await sales('cutreel', ['A', 'J']),
+    cancel: await sales('cancel', ['A', 'F']),
+    today: now().slice(0, 10),
+    ...(await deckSettings()),
+  });
+});
+r.get('/deck/settings', async (req, res) => res.json(await deckSettings()));
+r.put('/deck/settings', requireRole(), async (req, res) => {
+  const { targets, c7 } = req.body || {};
+  if (targets) await setSetting('deck_targets', JSON.stringify(targets));
+  if (c7) await setSetting('deck_c7', JSON.stringify(c7));
+  res.json(await deckSettings());
+});
+
 export default r;

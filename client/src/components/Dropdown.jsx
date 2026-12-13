@@ -68,10 +68,10 @@ export function Dropdown({ value, onChange, options = [], placeholder = '— sel
   return (
     <>
       <button type="button" ref={btn} disabled={disabled} title={title} style={style} onClick={() => setOpen(!open)}
-        className={variant === 'tb' ? `tb-ctl tb-dd ${className}` : `flex w-full items-center justify-between gap-1 text-left transition disabled:cursor-not-allowed disabled:opacity-60 ${sm
+        className={variant === 'tb' ? `tb-ctl tb-dd ${className}` : variant === 'dk' ? `dk-ctl dk-dd ${value ? 'dk-set' : ''} ${className}` : `flex w-full items-center justify-between gap-1 text-left transition disabled:cursor-not-allowed disabled:opacity-60 ${sm
           ? 'h-[22px] rounded border border-slate-400 bg-white px-1.5 text-[12px] hover:border-indigo-600'
           : 'min-h-[38px] rounded-md border border-slate-500 bg-white px-3 py-1.5 text-sm shadow-sm hover:border-indigo-600 focus:ring-2 focus:ring-indigo-100'} ${open ? 'border-indigo-600' : ''} ${className}`}>
-        <span className={`truncate ${cur || value ? '' : variant === 'tb' ? 'text-[#333]' : sm ? 'text-slate-400' : 'text-slate-600'}`}>{cur?.label ?? (value ? String(value) : placeholder)}</span>
+        <span className={`truncate ${cur || value ? '' : variant === 'tb' || variant === 'dk' ? 'text-[#111]' : sm ? 'text-slate-400' : 'text-slate-600'}`}>{cur?.label ?? (value ? String(value) : placeholder)}</span>
         <ChevronDown className={`shrink-0 text-slate-600 ${sm ? 'h-3 w-3' : 'h-4 w-4'}`} />
       </button>
       {panel(
@@ -181,7 +181,9 @@ function Calendar({ title, month, setMonth, value, onPick, from, to }) {
 }
 
 /** from / to are 'YYYY-MM-DD' or ''; onChange(from, to) – Looker "Select date range" */
-export function DateRange({ from, to, onChange, label = 'Select date range', className = '', variant }) {
+const LM = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const longDate = (s) => (s ? `${LM[+s.slice(5, 7) - 1]} ${+s.slice(8, 10)}, ${s.slice(0, 4)}` : '');
+export function DateRange({ from, to, onChange, label = 'Select date range', className = '', variant, long }) {
   const { open, setOpen, btn, panel } = usePopup(false, true);
   const [a, setA] = useState(from);
   const [b, setB] = useState(to);
@@ -205,7 +207,7 @@ export function DateRange({ from, to, onChange, label = 'Select date range', cla
   return (
     <>
       <button type="button" ref={btn} onClick={() => setOpen(!open)} className={variant === 'tb' ? `tb-ctl tb-dd ${className}` : `lk-box lk-date ${from || to ? 'lk-on' : ''} ${className}`}>
-        <span className="truncate">{from || to ? `${show(from) || '…'} - ${show(to) || '…'}` : label}</span>{variant === 'tb' ? <ChevronDown className="h-4 w-4 shrink-0 text-slate-600" /> : <span className="lk-caret">▾</span>}
+        <span className="truncate">{from || to ? `${(long ? longDate : show)(from) || '…'} - ${(long ? longDate : show)(to) || '…'}` : label}</span>{variant === 'tb' ? <ChevronDown className="h-4 w-4 shrink-0 text-slate-600" /> : <span className="lk-caret">▾</span>}
       </button>
       {panel(
         <div className="lk-cal w-[460px] text-[11px]">

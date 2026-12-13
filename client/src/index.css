@@ -125,3 +125,60 @@ body { @apply bg-white text-slate-800 antialiased; }
   box-shadow: 1px 2px 2px rgba(0,0,0,.28); font-size: 16px; font-weight: 800; text-decoration: underline; text-underline-offset: 3px; color: #000; }
 .fms-tabname { height: 34px; display: inline-flex; align-items: center; padding: 0 12px; background: #fff; border: 1px solid #2b2b2b; border-radius: 3px;
   font-size: 12px; font-weight: 700; text-transform: uppercase; color: #111; }
+
+/* ---- SC - CRR DECK (old Looker Studio report) ---- */
+.dk-pages { width: 190px; flex-shrink: 0; overflow-y: auto; background: #f8f9fa; border-right: 1px solid #dadce0; padding: 10px 6px; display: flex; flex-direction: column; gap: 2px; }
+.dk-pages button { text-align: left; font-size: 11.5px; color: #3c4043; padding: 6px 12px; border-radius: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dk-pages button:hover { background: #eceff1; }
+.dk-pages button.on { background: #c2e7ff; color: #001d35; font-weight: 600; }
+.dk-canvas { background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.25); font-family: Roboto, Arial, sans-serif; color: #000; padding-bottom: 50px; }
+.dk-head { height: 72px; background: #666666; display: flex; align-items: center; justify-content: space-between; padding-right: 22px; }
+.dk-logo { width: 180px; height: 72px; background: #e9dcc0; display: grid; place-items: center; }
+.dk-logo img { max-height: 52px; max-width: 150px; object-fit: contain; }
+.dk-ctls { display: flex; align-items: center; gap: 16px; }
+.lk-box.dk-ctl, .dk-ctl { background: #4caf50; border: 1px solid #2e7d32; box-shadow: 1px 2px 3px rgba(0,0,0,.45); color: #111; height: 34px; min-width: 120px; padding: 0 12px 0 14px; font-size: 11.5px; font-weight: 500; text-transform: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.lk-box.dk-ctl:hover, .dk-ctl:hover { background: #43a047; }
+.dk-ctl .lk-caret { color: #fff; }
+.dk-date { min-width: 190px; }
+.lk-box.dk-teal, .dk-teal { background: #26c6da; border-color: #00838f; }
+.lk-box.dk-teal:hover, .dk-teal:hover { background: #1fb5c8; }
+.lk-box.dk-yellow, .dk-yellow { background: #fbbc04; border-color: #c49000; }
+.dk-dd { text-align: left; }
+.dk-set { outline: 2px solid #1b5e20; outline-offset: 1px; }
+.dk-body { padding: 26px 28px 0; }
+.dk-title { font-size: 14px; font-weight: 700; text-transform: none; margin: 0 0 4px; letter-spacing: .1px; }
+.dk-title-lg { font-size: 17px; }
+.dk-block { margin-bottom: 44px; }
+.dk-table { position: relative; }
+.dk-boxed { border: 1.5px solid #000; }
+.dk-scroll { overflow: auto; }
+.dk-table table { border-collapse: separate; border-spacing: 0; width: 100%; table-layout: fixed; }
+.dk-table th { position: sticky; top: 0; z-index: 2; font-weight: 700; padding: 4px 6px; vertical-align: top; line-height: 1.15; color: #000; border-bottom: 1px solid #000; }
+.dk-table tr.dk-group th { position: static; border-bottom: 0; font-weight: 500; padding-bottom: 0; }
+.dk-table th.dk-band { position: static; background: #ffd54f; text-align: right; font-weight: 700; padding: 3px 8px; border-bottom: 0; }
+.dk-table td { padding: 2px 6px; border-bottom: 1px solid #000; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.35; }
+.dk-table td.dk-grouped { border-bottom-color: transparent; }
+.dk-table td.dk-num { color: #000; }
+.dk-table tfoot td { font-weight: 700; border-bottom: 0; padding-top: 5px; position: sticky; bottom: 0; background: #fff; }
+.dk-arrow { font-size: 9px; }
+.dk-pager { display: flex; justify-content: flex-end; align-items: center; gap: 10px; padding: 3px 8px; font-size: 12px; }
+.dk-pager button { font-size: 18px; line-height: 1; padding: 0 4px; color: #333; }
+.dk-pager button:disabled { color: #bbb; }
+.dk-empty { padding: 30px; text-align: center; color: #777; font-size: 12px; }
+.dk-scores { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 36px; }
+.dk-score-l { font-size: 10.5px; font-weight: 700; text-align: center; line-height: 1.1; min-height: 14px; margin-bottom: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dk-score-v { height: 30px; display: grid; place-items: center; font-size: 15px; border: 1px solid rgba(0,0,0,.12); }
+.dk-score-v.dk-big { height: 40px; font-size: 22px; }
+.dk-svg text { font-family: Roboto, Arial, sans-serif; fill: #222; }
+.dk-funnel-lab { color: #000; font-size: 11px; line-height: 1.15; padding: 2px 4px; margin-left: -50px; white-space: nowrap; }
+.dk-link { font-size: 12px; color: #1a73e8; text-decoration: underline; }
+.dk-btn { background: #4caf50; color: #fff; font-size: 12px; font-weight: 600; padding: 4px 14px; border-radius: 3px; }
+.dk-edit { border: 1px solid #000; padding: 10px; font-size: 12px; }
+.dk-edit input { width: 80px; border: 1px solid #999; padding: 2px 4px; }
+.dk-ctl.lk-on { outline: none; }
+.dk-table th { overflow-wrap: anywhere; }
+.dk-band-t { position: sticky; left: 8px; right: 8px; }
+.dk-funnel-lab { position: absolute; top: 2px; margin-left: 0; }
+.dk-table th { overflow-wrap: break-word; }
+.dk-table tfoot td { overflow: visible; }
+.dk-dense th, .dk-dense td { padding-left: 3px; padding-right: 3px; }

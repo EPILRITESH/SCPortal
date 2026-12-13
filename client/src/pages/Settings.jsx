@@ -1,5 +1,6 @@
 // Admin settings: users, drop-down masters, working calendar + holidays, step doer/TAT, backup key.
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { mergeTargets } from '../components/deck/lib.js';
 import { Plus, Trash2, KeyRound, RefreshCw } from 'lucide-react';
 import { useApi, PageHeader, Tabs, Card, Button, Field, Select, Modal, ErrorBox, Badge, Spinner, toast } from '../components/ui';
 import { useConfig } from '../config';
@@ -182,13 +183,57 @@ function Backup() {
   );
 }
 
+
+// SC - CRR DECK planned numbers (the old Looker report had them typed into its fields)
+const DECK_ROWS = [
+  ['Turnover target', [['turnover.w', 'per week (₹)'], ['turnover.m', 'per month (₹)']]],
+  ['SC – 5*9 per week', [['sc.w.ecs', 'ECS'], ['sc.w.meet', 'Meeting'], ['sc.w.nego', 'Negotiation'], ['sc.w.closed', 'Closed'], ['sc.w.turn', 'Turnover (₹)']]],
+  ['SC – 5*9 per month', [['sc.m.ecs', 'ECS'], ['sc.m.meet', 'Meeting'], ['sc.m.nego', 'Negotiation'], ['sc.m.closed', 'Closed'], ['sc.m.turn', 'Turnover (₹)']]],
+  ['S1 & S2 – 5*9 per week', [['s1.w.ecs', 'ECS'], ['s1.w.meet', 'Meeting'], ['s1.w.nego', 'Negotiation'], ['s1.w.closed', 'Closed'], ['s1.w.turn', 'Turnover (₹)']]],
+  ['S1 & S2 – 5*9 per month', [['s1.m.ecs', 'ECS'], ['s1.m.meet', 'Meeting'], ['s1.m.nego', 'Negotiation'], ['s1.m.closed', 'Closed'], ['s1.m.turn', 'Turnover (₹)']]],
+  ['Others (OSR / S1 / S2) per week', [['others.w.ecs', 'ECS'], ['others.w.meet', 'Meeting'], ['others.w.nego', 'Negotiation'], ['others.w.closed', 'Closed']]],
+  ['Others (OSR / S1 / S2) per month', [['others.m.ecs', 'ECS'], ['others.m.meet', 'Meeting'], ['others.m.nego', 'Negotiation'], ['others.m.closed', 'Closed']]],
+  ['CRR type plan', [['crrType.w', 'per week'], ['crrType.m', 'per month'], ['crrType.mByType.GOLDEN', 'GOLDEN per month']]],
+  ['Bottleneck plan per month', [['bottleneck.plan.ecs', 'ECS lead'], ['bottleneck.plan.meet', 'Meeting'], ['bottleneck.plan.nego', 'Negotiation'], ['bottleneck.plan.sale', 'Sale done'], ['bottleneck.plan.turn', 'Turnover (₹)'], ['bottleneck.plan.uniq', 'Unique consignee'], ['bottleneck.plan.avg', 'Avg Rs sales (₹)'], ['bottleneck.plan.tpc', 'Transactions / consignee'], ['bottleneck.plan.margin', 'Margin (0.1 = 10%)'], ['bottleneck.plan.profit', 'Profit (₹)']]],
+  ['NP sheet', [['npPlan', 'PL NP % (0.1 = 10%)']]],
+];
+const getPath = (o, p) => p.split('.').reduce((a, k) => (a == null ? a : a[k]), o);
+const setPath = (o, p, v) => { const ks = p.split('.'); let a = o; ks.slice(0, -1).forEach((k) => { a = a[k] ||= {}; }); a[ks.at(-1)] = v; };
+function DeckTargets() {
+  const [t, setT] = useState(null);
+  const [saving, setSaving] = useState(false);
+  useEffect(() => { api('/deck/settings').then((d) => setT(mergeTargets(d.targets))); }, []);
+  if (!t) return <Spinner />;
+  const save = async () => { setSaving(true); try { await api('/deck/settings', { method: 'PUT', body: { targets: t } }); toast('Deck targets saved'); } finally { setSaving(false); } };
+  return (
+    <Card title="SC - CRR Deck: planned numbers" actions={<Button size="sm" onClick={save} disabled={saving}>Save</Button>}>
+      <p className="mb-3 text-sm text-slate-600">These are the "Planned" numbers the deck compares against (5*9 reports, turnover summary, CRR type sheet, bottleneck, NP sheet).</p>
+      <div className="space-y-3">
+        {DECK_ROWS.map(([title, fields]) => (
+          <div key={title}>
+            <div className="mb-1 text-xs font-semibold uppercase text-slate-500">{title}</div>
+            <div className="flex flex-wrap gap-3">
+              {fields.map(([path, label]) => (
+                <label key={path} className="text-xs text-slate-600">{label}
+                  <input type="number" step="any" className="input mt-0.5 !w-36" value={getPath(t, path) ?? ''}
+                    onChange={(e) => { const n = JSON.parse(JSON.stringify(t)); setPath(n, path, e.target.value === '' ? '' : Number(e.target.value)); setT(n); }} />
+                </label>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+    </Card>
+  );
+}
+
 export default function Settings() {
   const [tab, setTab] = useState('users');
-  const T = { users: Users, masters: Masters, calendar: CalendarTab, steps: Steps, backup: Backup }[tab];
+  const T = { users: Users, masters: Masters, calendar: CalendarTab, steps: Steps, deck: DeckTargets, backup: Backup }[tab];
   return (
     <>
       <PageHeader title="Settings" />
-      <div className="mb-4"><Tabs value={tab} onChange={setTab} tabs={[{ value: 'users', label: 'Users' }, { value: 'masters', label: 'Drop-down lists' }, { value: 'calendar', label: 'Calendar & holidays' }, { value: 'steps', label: 'Step doer & TAT' }, { value: 'backup', label: 'Backup' }]} /></div>
+      <div className="mb-4"><Tabs value={tab} onChange={setTab} tabs={[{ value: 'users', label: 'Users' }, { value: 'masters', label: 'Drop-down lists' }, { value: 'calendar', label: 'Calendar & holidays' }, { value: 'steps', label: 'Step doer & TAT' }, { value: 'deck', label: 'Deck targets' }, { value: 'backup', label: 'Backup' }]} /></div>
       <T />
     </>
   );

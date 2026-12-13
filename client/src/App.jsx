@@ -6,6 +6,7 @@ import Layout from './components/Layout';
 import Login from './pages/Login';
 import Dashboard from './pages/Dashboard';
 import Looker from './pages/Looker';
+import Deck from './pages/Deck';
 import RecordDetail from './pages/RecordDetail';
 import Settings from './pages/Settings';
 import Guide from './pages/Guide';
@@ -24,6 +25,7 @@ export default function App() {
         <Route element={<Private><Layout /></Private>}>
           <Route index element={<Dashboard />} />
           <Route path="looker" element={<Looker />} />
+          <Route path="deck" element={<Deck />} />
           <Route path="p/:process" element={<Navigate to="/fms" replace />} />
           <Route path="p/:process/:id" element={<RecordDetail />} />
           <Route path="guide" element={<Guide />} />
