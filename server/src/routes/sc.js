@@ -92,24 +92,6 @@ r.put('/fms/crr/:id/cell', canEdit, async (req, res) => {
 });
 
 // ---------------------------------------------------------------------------
-// Data tab (step form responses): UID · Step-Code · Timestamp · Status · Next Follow up Date · Remark
-// ---------------------------------------------------------------------------
-r.get('/fms/data', async (req, res) => {
-  const { q, page = 1, size = 200 } = req.query;
-  const names = Object.fromEntries((await stepsOf('crr')).map((s) => [s.code, s.name]));
-  const like = q ? `%${q}%` : '%';
-  const rows = await all(`SELECT * FROM (
-      SELECT r.code uid, si.step_code step, si.actual_at ts, 'Done' status, NULL next_date, si.remark, u.name by_name FROM step_instances si JOIN records r ON r.id=si.record_id LEFT JOIN users u ON u.id=si.done_by
-        WHERE r.process='crr' AND si.state='done' AND si.actual_at IS NOT NULL
-      UNION ALL
-      SELECT r.code, 'FU', fu.done_at, 'Done', fu.next_date, fu.remark, u.name FROM step_followups fu JOIN records r ON r.id=fu.record_id LEFT JOIN users u ON u.id=fu.user_id
-    ) WHERE uid LIKE ? ORDER BY ts DESC LIMIT ? OFFSET ?`, like, Math.min(+size || 200, 2000), (Math.max(1, +page) - 1) * (+size || 200));
-  const total = (await get(`SELECT (SELECT COUNT(*) FROM step_instances si JOIN records r ON r.id=si.record_id WHERE r.process='crr' AND si.state='done' AND r.code LIKE ?)
-    + (SELECT COUNT(*) FROM step_followups fu JOIN records r ON r.id=fu.record_id WHERE r.code LIKE ?) n`, like, like)).n;
-  res.json({ total, rows: rows.map((x) => ({ ...x, step: x.step === 'FU' ? 'Step-4 (FOLLOW UP)' : names[x.step] || x.step })) });
-});
-
-// ---------------------------------------------------------------------------
 // Sales tabs: ORDER SHEET SO / OPEN ORDER / CUT-REEL / CANCEL S0
 // ---------------------------------------------------------------------------
 r.get('/fms/sales/:kind', async (req, res) => {

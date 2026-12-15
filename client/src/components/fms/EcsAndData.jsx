@@ -63,35 +63,3 @@ export function EcsForm() {
     </>
   );
 }
-
-export function DataLog() {
-  const [q, setQ] = useState('');
-  const [page, setPage] = useState(1);
-  const { data, loading } = useApi(`/fms/data?q=${encodeURIComponent(q)}&page=${page}&size=200`, [q, page]);
-  useEffect(() => { setPage(1); }, [q]);
-  return (
-    <>
-      <Toolbar>
-        <TbSearch value={q} onChange={setQ} placeholder="Search UID (enquiry no)" />
-        <TbNote>{data?.total ?? '…'} step updates (Looker "Click Here" form responses)</TbNote>
-      </Toolbar>
-      {loading && !data ? <Spinner /> : !data?.rows.length ? <Empty /> : (
-        <div className="max-h-[70vh] overflow-auto border border-slate-300 bg-white">
-          <table className="w-full border-separate border-spacing-0 text-[12px]">
-            <thead className="sticky top-0"><tr>{['UID', 'Step-Code', 'Timestamp', 'Status', 'Next Follow up Date', 'Remark', 'By'].map((h) => <th key={h} className="border-b border-r border-slate-400 bg-[#d9ead3] px-2 py-1.5 text-left text-[11px] font-bold">{h}</th>)}</tr></thead>
-            <tbody>{data.rows.map((r, i) => (
-              <tr key={i} className="odd:bg-[#eef4fc] hover:bg-[#c9def7]">{[r.uid, r.step, sheetDate(r.ts), r.status, sheetDate(r.next_date), r.remark, r.by_name || 'Sheet'].map((v, j) => <td key={j} className="whitespace-nowrap border-b border-r border-slate-200 px-2 py-1">{v}</td>)}</tr>
-            ))}</tbody>
-          </table>
-        </div>
-      )}
-      {data && data.total > 200 && (
-        <div className="mt-2 flex items-center justify-end gap-3 text-sm text-slate-600">
-          <span>Page {page} / {Math.ceil(data.total / 200)}</span>
-          <button disabled={page <= 1} onClick={() => setPage(page - 1)} className="rounded p-1 hover:bg-slate-100 disabled:opacity-30"><ChevronLeft className="h-4 w-4" /></button>
-          <button disabled={page * 200 >= data.total} onClick={() => setPage(page + 1)} className="rounded p-1 hover:bg-slate-100 disabled:opacity-30"><ChevronRight className="h-4 w-4" /></button>
-        </div>
-      )}
-    </>
-  );
-}

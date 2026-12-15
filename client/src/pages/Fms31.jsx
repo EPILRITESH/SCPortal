@@ -3,18 +3,18 @@ import { useSearchParams } from 'react-router-dom';
 import { useApi, Spinner } from '../components/ui';
 import FmsGrid from '../components/fms/FmsGrid';
 import SalesTab from '../components/fms/SalesTab';
-import { EcsForm, DataLog } from '../components/fms/EcsAndData';
+import { EcsForm } from '../components/fms/EcsAndData';
 import ClientDetails from '../components/fms/ClientDetails';
 import Bottleneck from '../components/fms/Bottleneck';
 
 const TABS = [
-  ['fms', 'FMS - 31 CRR'], ['ecs', 'CRR - ECS FORM'], ['data', 'Data'], ['so', 'ORDER SHEET SO'],
+  ['fms', 'FMS - 31 CRR'], ['ecs', 'CRR - ECS FORM'], ['so', 'ORDER SHEET SO'],
   ['open', 'OPEN ORDER'], ['cutreel', 'CUT-REEL'], ['cancel', 'CANCEL S0'], ['client', 'CLIENT DETAILS'], ['bottleneck', 'BOTTLENECK'],
 ];
 
 export default function Fms31() {
   const [sp, setSp] = useSearchParams();
-  const tab = sp.get('tab') || 'fms';
+  const tab = TABS.some((t) => t[0] === sp.get('tab')) ? sp.get('tab') : 'fms';
   const { data: meta } = useApi('/fms/meta', []);
   return (
     <div className="flex min-h-full flex-col">
@@ -24,7 +24,7 @@ export default function Fms31() {
       </div>
       <div className="flex-1">
         {!meta ? <Spinner /> : tab === 'fms' ? <FmsGrid meta={meta} />
-          : tab === 'ecs' ? <EcsForm /> : tab === 'data' ? <DataLog />
+          : tab === 'ecs' ? <EcsForm />
             : meta.sales[tab] ? <SalesTab key={tab} kind={tab} tab={meta.sales[tab]} />
               : tab === 'client' ? <ClientDetails /> : <Bottleneck />}
       </div>
