@@ -9,7 +9,7 @@ import { useR2, useD1Files } from './storage.js';
 import { createApp, errorHandler } from './app.js';
 import STATIC from './static-bundle.js';
 
-for (const k of ['JWT_SECRET', 'ADMIN_PASSWORD']) if (env[k]) globalThis.process.env[k] = env[k];
+for (const k of ['JWT_SECRET', 'ADMIN_PASSWORD', 'APP_ENV']) if (env[k]) globalThis.process.env[k] = env[k];
 useD1(env.DB);
 if (env.FILES) useR2(env.FILES); else useD1Files(env.DB);
 

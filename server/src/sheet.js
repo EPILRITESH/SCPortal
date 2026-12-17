@@ -53,6 +53,15 @@ export function weekNo(s) {
   const n = Math.floor((D(s) - D(start)) / (7 * 864e5)) + 1;
   return `WEEK-${n < 0 ? `-${pad(-n)}` : pad(n)}`;
 }
+/** helper sheets (H4 / H5) week: WEEK-01 = the Monday-week that holds 1 April (no shift for Fri/Sat/Sun) */
+export function weekNoMon(s) {
+  if (!s) return '';
+  const a = `${fyOf(s)}-04-01`;
+  const n = 1 + Math.floor((dayDiff(s, a) + wd2(a) - 1) / 7);
+  return `WEEK-${pad(n)}`;
+}
+/** text of a cell as the sheet shows it (64.0 → "64") */
+export const txt = (v) => (v == null ? '' : typeof v === 'number' ? String(Number.isInteger(v) ? v : +v.toFixed(6)) : String(v).trim());
 /** ORDER SHEET SO col M: WEEK-01/26 */
 export const weekNoFy = (s) => (s ? `${weekNo(s)}/${String(fyOf(s)).slice(2)}` : '');
 /** AL "30/03 to 05/04" */
@@ -63,7 +72,7 @@ export const weekRange = (s) => {
 };
 /** AT month no of the financial year: Apr 01 … Mar 12 */
 export const fyMonthNo = (s) => (s ? pad(+s.slice(5, 7) >= 4 ? +s.slice(5, 7) - 3 : +s.slice(5, 7) + 9) : '');
-const dayDiff = (a, b) => Math.round((D(a) - D(b)) / 864e5);
+function dayDiff(a, b) { return Math.round((D(a) - D(b)) / 864e5); }
 
 // ---------------------------------------------------------------------------
 // Tabs of the sheet (columns in sheet order). in: typed by the user / ERP; calc: formula.
@@ -73,9 +82,9 @@ export const SALES_TABS = {
   so: {
     title: 'ORDER SHEET SO', date: 'A', consignee: 'F', docNo: 'B', amount: 'K', qty: 'J',
     cols: [c('A', 'F (DATE)', 'date', { in: 1, type: 'date', req: 1 }), c('B', 'So No.', 'so_no', { in: 1, req: 1 }), c('C', 'Dealer Name', 'dealer', { in: 1, req: 1, master: 'dealer' }),
-      c('D', 'A (NO OF BILLS)', 'bills_dealer', { in: 1, type: 'number' }), c('E', 'NBD /CRR (DEALER)', 'nbd_dealer', { in: 1, options: ['CRR', 'NBD'], def: 'CRR' }),
+      c('D', 'A (NO OF BILLS)', 'bills_dealer', { in: 1, type: 'number' }), c('E', 'NBD /CRR (DEALER)', 'nbd_dealer', { in: 1, options: ['CRR', 'NBD'] }),
       c('F', 'Consignee Name', 'consignee', { in: 1, req: 1 }), c('G', 'B (NO OF BILLS)', 'bills_cons', { in: 1, type: 'number' }),
-      c('H', 'NBD&CRR (Consignee)', 'nbd_cons', { in: 1, options: ['CRR', 'NBD'], def: 'CRR' }), c('I', 'Party P.O.', 'party_po', { in: 1 }),
+      c('H', 'NBD&CRR (Consignee)', 'nbd_cons', { in: 1, options: ['CRR', 'NBD'] }), c('I', 'Party P.O.', 'party_po', { in: 1 }),
       c('J', 'Quantity', 'qty', { in: 1, type: 'number', req: 1 }), c('K', 'Amount', 'amount', { in: 1, type: 'number', req: 1 }),
       c('L', 'MONTH', 'month'), c('M', 'WEEK NO.', 'week_fy'), c('N', 'UID NO.', 'uid'), c('O', 'RATE', 'rate', { type: 'number' }),
       c('P', 'Category', 'category'), c('Q', 'CRR/NBD - SO SALES', 'crr_nbd'), c('R', 'WEEK NO.', 'week')],
@@ -103,7 +112,41 @@ export const SALES_TABS = {
       c('D', 'SC- SO NUMBER', 'so_number', { in: 1 }), c('E', 'EXTRA MATERIAL DISPATCH AGAINST S.O QTY', 'reason', { in: 1, options: ['S. O QTY CANCEL', 'EXTRA MATERIAL DISPATCH AGAINST S.O QTY'] }),
       c('F', 'AMOUNT (30/-)', 'amount', { type: 'number' }), c('G', 'SC -  SO NO.', 'so_no'), c('H', 'MONTH', 'month'), c('I', 'WEEK NO.', 'week'), c('J', 'YEAR', 'year'), c('K', 'RATE', 'rate', { type: 'number' })],
   },
+  // ---- SC (OPEN ORDER) HELPER SHEET -4: the three tabs that are pasted; OPEN ORDER - SHEET is worked out from them (helpers.js)
+  inward: {
+    title: 'INWARD QTY', helper: 'h4', date: 'A', consignee: 'E', dealer: 'D', docNo: 'B', qty: 'F', amount: null,
+    cols: [c('A', 'DATE', 'date', { in: 1, type: 'date', req: 1 }), c('B', 'ORDER NO.', 'order_no', { in: 1, req: 1 }), c('C', 'PARTY ORDER NO.', 'party_order_no', { in: 1 }),
+      c('D', 'PARTY NAME', 'dealer', { in: 1, req: 1, master: 'dealer' }), c('E', 'consignee name', 'consignee', { in: 1, req: 1 }), c('F', 'Inward qty', 'qty', { in: 1, type: 'number', req: 1 }),
+      c('G', 'YEAR', 'year'), c('H', 'UID', 'uid'), c('I', 'Week NO.', 'week'), c('J', 'Month', 'month')],
+  },
+  somade: {
+    title: 'SO MADE QTY', helper: 'h4', date: 'A', consignee: 'E', dealer: 'D', docNo: 'F', qty: 'H', amount: null,
+    cols: [c('A', 'DATE', 'date', { in: 1, type: 'date', req: 1 }), c('B', 'ORDER NO.', 'order_no', { in: 1, req: 1 }), c('C', 'PARTY ORDER NO.', 'party_order_no', { in: 1 }),
+      c('D', 'PARTY NAME', 'dealer', { in: 1, master: 'dealer' }), c('E', 'consignee name', 'consignee', { in: 1, req: 1 }), c('F', 'SO NO.', 'so_no', { in: 1 }),
+      c('G', 'SO DATE', 'so_date', { in: 1, type: 'date' }), c('H', 'SO QTY', 'qty', { in: 1, type: 'number' }), c('I', 'DELIVERY QTY', 'delivery', { in: 1 }),
+      c('J', 'RECO QTY', 'reco', { type: 'number' }), c('K', 'YEAR', 'year'), c('L', 'PROPER QTY', 'proper', { type: 'number' }), c('M', 'UID', 'uid'),
+      c('N', 'Week NO.', 'week'), c('O', 'UID', 'uid2'), c('P', 'Month', 'month')],
+  },
+  cancelqty: {
+    title: 'CANCEL QTY', helper: 'h4', date: 'A', consignee: 'E', dealer: 'D', docNo: 'F', qty: 'H', amount: null,
+    cols: [c('A', 'ORDER DATE', 'date', { in: 1, type: 'date', req: 1 }), c('B', 'ORDER NO.', 'order_no', { in: 1, req: 1 }), c('C', 'PARTY ORDER NO.', 'party_order_no', { in: 1 }),
+      c('D', 'PARTY NAME', 'dealer', { in: 1, master: 'dealer' }), c('E', 'consignee name', 'consignee', { in: 1, req: 1 }), c('F', 'SO NO.', 'so_no', { in: 1 }),
+      c('G', 'SO DATE', 'so_date', { in: 1, type: 'date' }), c('H', 'CANCEL QTY', 'qty', { in: 1, type: 'number', req: 1 }), c('I', 'DIRECT CANCEL QTY', 'direct_cancel', { type: 'number' }),
+      c('J', 'QTY', 'qty2', { in: 1 }), c('K', 'UID', 'uid'), c('L', 'Week NO.', 'week'), c('M', 'UID', 'uid2'), c('N', 'Month', 'month')],
+  },
+  // ---- SC (ORDER SO) HELPER SHEET -5: SO list before FMS-31 started (Apr 2025 – Mar 2026). New SOs go in FMS-31 → ORDER SHEET SO only.
+  sohist: {
+    title: 'ORDER SHEET SO (old, before Apr 2026)', helper: 'h5', date: 'A', consignee: 'F', dealer: 'C', docNo: 'B', amount: 'K', qty: 'J',
+    cols: [c('A', 'Date', 'date', { in: 1, type: 'date', req: 1 }), c('B', 'So No.', 'so_no', { in: 1, req: 1 }), c('C', 'Dealer Name', 'dealer', { in: 1, req: 1, master: 'dealer' }),
+      c('D', 'A (NO OF BILLS)', 'bills_dealer', { type: 'number' }), c('E', 'NBD /CRR (DEALER)', 'nbd_dealer'), c('F', 'Consignee Name', 'consignee', { in: 1, req: 1 }),
+      c('G', 'B (NO OF BILLS)', 'bills_cons', { type: 'number' }), c('H', 'NBD&CRR (Consignee)', 'nbd_cons'), c('I', 'Party P.O.', 'party_po', { in: 1 }),
+      c('J', 'Quantity', 'qty', { in: 1, type: 'number', req: 1 }), c('K', 'Amount', 'amount', { in: 1, type: 'number', req: 1 }), c('L', 'Month', 'month'), c('M', 'WEEK', 'week')],
+  },
 };
+SALES_TABS.so.dealer = 'C'; SALES_TABS.open.dealer = 'D'; SALES_TABS.cutreel.dealer = 'B';
+SALES_TABS.so.note = 'D / E / G / H left empty are worked out by themselves: bills of the dealer / consignee in the 180 days before the SO date (> 0 = CRR, else NBD).';
+SALES_TABS.open.readonly = true;
+SALES_TABS.open.note = 'Fills itself from Helper Sheets → H4 · OPEN ORDER (paste INWARD QTY / SO MADE QTY / CANCEL QTY there; RECO / DIRECT CANCEL are typed there when an order is closed).';
 
 const num = (v) => {
   if (v == null || v === '') return null;
@@ -134,7 +177,20 @@ export function fillSalesRow(kind, input, ctx = {}) {
     keep('N', () => (A ? `${P(r.C)}-${P(r.F)}-${P(r.M)}` : ''));
     keep('O', () => (A && r.J ? r.K / r.J : null));
     keep('P', () => (A && ctx.dealerMarket ? ctx.dealerMarket(r.C) || '' : ''));
-    keep('Q', () => (A ? (r.E === 'CRR' && r.H === 'CRR' ? 'CRR' : 'NBD') : ''));
+    // D/E/G/H left blank: the 180-day rule fills them after saving (helpers.js autoCrrNbd)
+    if (r.E == null && r.H == null && r.D == null && r.G == null) r._auto = 1;
+    if (!r._auto) keep('Q', () => (A ? (r.E === 'CRR' && r.H === 'CRR' ? 'CRR' : 'NBD') : ''));
+  } else if (kind === 'inward') {
+    keep('G', () => (A ? A.slice(0, 4) : '')); keep('H', () => (r.B == null ? '' : txt(r.B).includes('-') ? txt(r.B) : `${txt(r.B)}-${A ? A.slice(0, 4) : ''}`));
+    keep('I', () => weekNoMon(A)); keep('J', () => monthText(A));
+  } else if (kind === 'somade') {
+    keep('K', () => (A ? A.slice(0, 4) : '')); keep('L', () => num(r.I)); keep('M', () => (r.B == null ? '' : txt(r.B).includes('-') ? txt(r.B) : `${txt(r.B)}-${A ? A.slice(0, 4) : ''}`));
+    keep('N', () => weekNoMon(r.G)); keep('O', () => `${txt(r.E)}-${txt(r.C)}-${txt(r.B)}`); keep('P', () => monthText(r.G));
+  } else if (kind === 'cancelqty') {
+    keep('K', () => (r.B == null ? '' : txt(r.B).includes('-') ? txt(r.B) : `${txt(r.B)}-${txt(r.J)}`)); keep('L', () => weekNoMon(r.G));
+    keep('M', () => `${txt(r.E)}-${txt(r.C)}-${txt(r.B)}`); keep('N', () => monthText(r.G));
+  } else if (kind === 'sohist') {
+    keep('L', () => monthText(A)); keep('M', () => weekNoMon(A));
   } else if (kind === 'open') {
     keep('P', () => monthText(A)); keep('Q', () => weekNo(A)); keep('R', () => yearText(A));
     keep('S', () => (A ? `${P(r.D)}-${P(r.E)}-${P(r.Q)}` : ''));

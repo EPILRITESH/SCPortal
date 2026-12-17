@@ -10,6 +10,7 @@ import RecordDetail from './pages/RecordDetail';
 import Settings from './pages/Settings';
 import Guide from './pages/Guide';
 import Fms31 from './pages/Fms31';
+import Helpers from './pages/Helpers';
 
 function Private({ children }) {
   return auth.token ? children : <Navigate to="/login" replace />;
@@ -25,6 +26,7 @@ export default function App() {
           <Route index element={<Deck />} />
           <Route path="looker" element={<Looker />} />
           <Route path="deck" element={<Navigate to="/" replace />} />
+          <Route path="helpers" element={<Helpers />} />
           <Route path="p/:process" element={<Navigate to="/fms" replace />} />
           <Route path="p/:process/:id" element={<RecordDetail />} />
           <Route path="guide" element={<Guide />} />

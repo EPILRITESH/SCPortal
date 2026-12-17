@@ -10,9 +10,13 @@
     "build:worker": "npm run build --prefix client && node scripts/bundle-client.mjs",
     "db:migrate": "wrangler d1 migrations apply DB --remote",
     "db:export": "node scripts/d1-export.mjs",
-    "deploy": "npm run build:worker && wrangler d1 migrations apply DB --remote && wrangler deploy",
+    "deploy": "npm run deploy:live",
     "migrate:sheet": "python3 scripts/migrate-sheet.py",
-    "migrate:push": "node scripts/push-migration.mjs migration-data"
+    "migrate:push": "node scripts/push-migration.mjs migration-data",
+    "deploy:test": "npm run build:worker && wrangler d1 migrations apply DB --remote --env test && wrangler deploy --env test && git checkout server/src/static-bundle.js",
+    "deploy:live": "npm run build:worker && wrangler d1 migrations apply DB --remote && wrangler deploy && git checkout server/src/static-bundle.js",
+    "db:migrate:test": "wrangler d1 migrations apply DB --remote --env test",
+    "test:reset-data": "node scripts/copy-live-to-test.mjs"
   },
   "devDependencies": {
     "wrangler": "^4.163.0"

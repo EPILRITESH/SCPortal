@@ -20,8 +20,8 @@ function stmt(kind, r, batchName, t) {
   const inputKey = T.cols.filter((c) => c.in).map((c) => r[c.col] ?? '').join('|');
   return [`INSERT INTO sales_rows(kind, doc_no, doc_date, dealer, consignee, consignee_key, qty, amount, inward_qty, dispatch_qty, cols, row_key, batch, created_at)
     VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(kind, row_key) DO NOTHING`,
-  kind, r[T.docNo] != null ? String(r[T.docNo]) : null, r[T.date], r.C && kind === 'so' ? r.C : r.D && kind === 'open' ? r.D : r.B && kind === 'cutreel' ? r.B : null,
-  T.consignee ? r[T.consignee] : null, T.consignee ? K(r[T.consignee]) : null, r[T.qty] ?? null, r[T.amount] ?? null,
+  kind, r[T.docNo] != null ? String(r[T.docNo]) : null, r[T.date], T.dealer && r[T.dealer] != null ? String(r[T.dealer]) : null,
+  T.consignee ? r[T.consignee] : null, T.consignee ? K(r[T.consignee]) : null, r[T.qty] ?? null, T.amount ? r[T.amount] ?? null : null,
   kind === 'open' ? r.F : null, kind === 'open' ? (r.I || 0) + (r.J || 0) : null, JSON.stringify(r), inputKey, batchName, t];
 }
 

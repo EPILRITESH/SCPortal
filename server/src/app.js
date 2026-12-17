@@ -41,7 +41,7 @@ export function createApp() {
   });
   app.use(async (req, res, next) => { try { await ensureReady(); next(); } catch (e) { next(e); } });
 
-  app.get('/api/health', (req, res) => res.json({ ok: true, app: config.app.name }));
+  app.get('/api/health', (req, res) => res.json({ ok: true, app: config.app.name, env: globalThis.process?.env?.APP_ENV || 'local' }));
   app.use('/api', backupRoutes); // own key check, before login-protected routes
   app.get('/api/files/:name', requireAuth, async (req, res) => {
     const f = await readUpload(req.params.name);

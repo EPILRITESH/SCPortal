@@ -13,7 +13,19 @@
   // "routes": [{ "pattern": "portal.epil.biz", "custom_domain": true }],
   "d1_databases": [
     { "binding": "DB", "database_name": "epil-sc-portal", "database_id": "d0ec5688-c5fb-4925-b712-ad8795ff89e5", "migrations_dir": "server/migrations" }
-  ]
+  ],
+  "vars": { "APP_ENV": "live" },
+  // TEST version (try changes here first):  npm run deploy:test  →  https://epil-sc-portal-test.epil.workers.dev
+  // it has its own database (a copy of live), so testing never touches the team's data.
+  "env": {
+    "test": {
+      "name": "epil-sc-portal-test",
+      "vars": { "APP_ENV": "test" },
+      "d1_databases": [
+        { "binding": "DB", "database_name": "epil-sc-portal-test", "database_id": "43ed796e-9df6-4302-9aac-0124f27a8d70", "migrations_dir": "server/migrations" }
+      ]
+    }
+  }
   // uploads > 1.9 MB: enable R2 and add
   // "r2_buckets": [{ "binding": "FILES", "bucket_name": "epil-portal-files" }]
 }

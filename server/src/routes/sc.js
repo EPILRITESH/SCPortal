@@ -7,6 +7,7 @@ import { requireAuth, requireRole } from '../auth.js';
 import { KINDS, saveSalesRows, addSalesRow, updateSalesRow, listSalesRows, recomputeSales } from '../sales.js';
 import { FMS_COLUMNS, FMS_EDIT, SALES_TABS, stepColumns, sheetTotals, K } from '../sheet.js';
 import { fastImport } from '../importer.js';
+import { H4_KINDS, rebuildOpenOrder, openOrderSheet, openOrderReports, setOpenManual, autoCrrNbd, soReports, openOrderFrom } from '../helpers.js';
 import { stepsOf, updateRecord, syncScot, parseRecord } from '../fms.js';
 
 const r = Router();
@@ -99,25 +100,32 @@ r.get('/fms/sales/:kind', async (req, res) => {
   const n = Math.min(+size || 500, 5000);
   res.json(await listSalesRows(req.params.kind, { q, month, limit: n, offset: (Math.max(1, +page) - 1) * n }));
 });
+/** after rows of a tab change: helper sheets first (OPEN ORDER from H4, CRR/NBD of new SOs), then Step-4 */
+async function afterWrite(kind) {
+  if (H4_KINDS.includes(kind)) await rebuildOpenOrder();
+  if (kind === 'so' || kind === 'sohist') await autoCrrNbd();
+  if (kind === 'sohist') return { updated: 0 };
+  return recomputeSales();
+}
 r.post('/fms/sales/:kind', canEdit, async (req, res) => {
   const row = await addSalesRow(req.params.kind, req.body || {});
-  await recomputeSales();
+  await afterWrite(req.params.kind);
   res.json(row);
 });
 r.post('/fms/sales/:kind/bulk', canEdit, async (req, res) => {
   const { rows, mode, file } = req.body || {};
   const out = await saveSalesRows(req.params.kind, rows, { mode, batchName: file || `Upload ${now()}` });
-  out.recomputed = (await recomputeSales()).updated;
+  out.recomputed = (await afterWrite(req.params.kind)).updated;
   res.json(out);
 });
 r.put('/fms/sales/:kind/:id', canEdit, async (req, res) => {
   const row = await updateSalesRow(req.params.kind, Number(req.params.id), req.body || {});
-  await recomputeSales();
+  await afterWrite(req.params.kind);
   res.json(row);
 });
 r.delete('/fms/sales/:kind/:id', requireRole(), async (req, res) => {
   await run('DELETE FROM sales_rows WHERE id=? AND kind=?', Number(req.params.id), req.params.kind);
-  await recomputeSales();
+  await afterWrite(req.params.kind);
   res.json({ ok: true });
 });
 r.post('/fms/recompute', canEdit, async (req, res) => res.json(await recomputeSales()));
@@ -237,6 +245,21 @@ async function deckSettings() {
   return { targets: t ? JSON.parse(t) : {}, c7: c ? JSON.parse(c) : DECK_C7 };
 }
 const d10 = (v) => (v ? String(v).slice(0, 10) : '');
+// ---------------------------------------------------------------------------
+// Helper sheets: H4 OPEN ORDER and H5 ORDER SO (helpers.js)
+// ---------------------------------------------------------------------------
+r.get('/helpers/open-order', async (req, res) => res.json({ rows: await openOrderSheet(), from: await openOrderFrom() }));
+r.put('/helpers/open-order/manual', canEdit, async (req, res) => {
+  // one order { uid, reco, direct_cancel } or many { items: [...] } (first import from the old sheet)
+  const items = Array.isArray(req.body?.items) ? req.body.items : [req.body || {}];
+  if (items.some((x) => !x.uid)) throw httpError(400, 'UID missing');
+  for (const x of items) await setOpenManual(x.uid, x, req.user?.name);
+  await rebuildOpenOrder(); await recomputeSales();
+  res.json({ ok: true });
+});
+r.get('/helpers/open-order/reports', async (req, res) => res.json(await openOrderReports()));
+r.get('/helpers/so/reports', async (req, res) => res.json(await soReports()));
+
 r.get('/deck/data', async (req, res) => {
   const rows = await fmsRows(`process='crr'`, [], { limit: 100000, offset: 0, order: 'ASC' });
   const e = rows.map((x) => ({

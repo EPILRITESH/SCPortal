@@ -138,7 +138,7 @@ export default function SalesTab({ kind, tab }) {
   const { data, loading, reload } = useApi(`/fms/sales/${kind}?${qs}&page=${page}&size=500`, [kind, qs, page]);
   useEffect(() => { setPage(1); }, [kind, qs]);
   const role = auth.user?.role;
-  const can = role === 'admin' || role === 'sc';
+  const can = (role === 'admin' || role === 'sc') && !tab.readonly;
   const del = async (r) => {
     if (!window.confirm('Delete this row?')) return;
     await api(`/fms/sales/${kind}/${r.id}`, { method: 'DELETE' }); toast('Row deleted'); reload();
@@ -172,7 +172,7 @@ export default function SalesTab({ kind, tab }) {
                   {tab.cols.map((c) => <td key={c.col} className={`whitespace-nowrap border-b border-r border-slate-200 px-2 py-1 ${c.type === 'number' ? 'text-right tabular-nums' : ''}`}>{salesCell(c, r[c.col])}</td>)}
                   <td className="whitespace-nowrap border-b border-slate-200 px-1">
                     {can && <button className="p-1 text-slate-400 hover:text-slate-700" title="Edit" onClick={() => setForm(r)}><Pencil className="h-3.5 w-3.5" /></button>}
-                    {role === 'admin' && <button className="p-1 text-slate-400 hover:text-rose-600" title="Delete" onClick={() => del(r)}><Trash2 className="h-3.5 w-3.5" /></button>}
+                    {can && role === 'admin' && <button className="p-1 text-slate-400 hover:text-rose-600" title="Delete" onClick={() => del(r)}><Trash2 className="h-3.5 w-3.5" /></button>}
                   </td>
                 </tr>
               ))}
@@ -187,6 +187,7 @@ export default function SalesTab({ kind, tab }) {
           <button disabled={page >= pages} onClick={() => setPage(page + 1)} className="rounded p-1 hover:bg-slate-100 disabled:opacity-30"><ChevronRight className="h-4 w-4" /></button>
         </div>
       )}
+      {tab.note && <p className="mt-1 text-xs font-semibold text-[#3949ab]">{tab.note}</p>}
       <p className="mt-1 text-xs text-slate-400">Yellow = typed / uploaded · Green = formula, filled by itself. Every change recalculates SELL DATA (Step-4) in the FMS tab.</p>
       {form && <RowForm kind={kind} tab={tab} row={form.id ? form : null} onClose={() => setForm(null)} onSaved={reload} />}
       {bulk && <BulkUpload kind={kind} tab={tab} onClose={() => setBulk(false)} onDone={reload} />}
