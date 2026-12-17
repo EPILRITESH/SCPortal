@@ -10,34 +10,20 @@ import { useApi, Spinner, Empty, toast } from '../components/ui';
 import SalesTab from '../components/fms/SalesTab';
 import { Toolbar, TbSearch, TbButton, TbNote, TbSegment } from '../components/fms/Toolbar';
 import { sheetDate, downloadCsv } from '../components/fms/util';
+import { Grid, fmt, pctf } from '../components/fms/Grid';
+import { ScotSheet, PartyAnalysis, OrderDispatch, WeeklyPivot, ShadeSummary, CrossSell } from './HelperSheets2';
 
 const FILES = {
-  h4: { title: 'SC (OPEN ORDER) HELPER SHEET -4', tabs: [['oosheet', 'OPEN ORDER - SHEET'], ['inward', 'INWARD QTY'], ['somade', 'SO MADE QTY'], ['cancelqty', 'CANCEL QTY'],
+  h1: { short: 'H1 · CRR-SCOT', title: 'SC (CRR-SCOT) HELPER SHEET -1', tabs: [['scot', 'SCOT Sheet'], ['consignee', 'consignee data'], ['dc', 'New DC Sheet'], ['superdc', 'New Super DC Sheet'],
+    ['capacity', '4) Consignee Wise / Qty Wise'], ['otd', 'FMS -3 OTD'], ['credit', 'CREDIT LIMIT SHEET'], ['payment', 'PAYMENT SHEET'], ['qc', 'QC SHEET'], ['exporttrack', 'EXPORT -TRACKING SHEET'], ['redclient', 'RED CLIENT']] },
+  h3: { short: 'H3 · CLIENT NATURE', title: 'SC (CLIENT NATURE SHEET) HELPER SHEET -3', tabs: [['party', 'PARTY ANALYSIS'], ['booking', 'all booking data'], ['packing', 'packing data'],
+    ['odr', 'ORDER AND DISPATCH REPORT'], ['wkorder', 'WEEKLY ORDER QTY SUMMARY SHEET'], ['topcons', 'Top Consignee'], ['bfweek', 'BF-WEEKLY REPORT'], ['shade', 'GOLDEN/CADBURY - SUMMARY']] },
+  h4: { short: 'H4 · OPEN ORDER', title: 'SC (OPEN ORDER) HELPER SHEET -4', tabs: [['oosheet', 'OPEN ORDER - SHEET'], ['inward', 'INWARD QTY'], ['somade', 'SO MADE QTY'], ['cancelqty', 'CANCEL QTY'],
     ['oomonth', 'MONTHLY OPEN ORDER - ACTUAL SHEET'], ['ooweek', 'WEEKLY OPEN ORDER - ACTUAL SHEET'], ['oopending', 'Open Pending Order Qty']] },
-  h5: { title: 'SC (ORDER SO) HELPER SHEET -5', tabs: [['unique', 'UNIQUE CONSIGNEE'], ['monthly', 'MONTHLY SALES'], ['sohist', 'ORDER SHEET SO (old)']] },
+  h5: { short: 'H5 · ORDER SO', title: 'SC (ORDER SO) HELPER SHEET -5', tabs: [['unique', 'UNIQUE CONSIGNEE'], ['monthly', 'MONTHLY SALES'], ['xdealer', 'QTY WISE(DEALERDIRECT)CROSSSELL'], ['xcons', 'AVG RUPEE SHEET (DEALER/DIRECT)'],
+    ['potential', 'DEALER POTENTIAL'], ['product', 'PRODUCT LIST SKU'], ['sohist', 'ORDER SHEET SO (old)']] },
+  disp: { short: 'DISPATCH', title: 'DISPATCH', tabs: [['dispatch', 'Dispatch Data'], ['cutreel', 'CUT-REEL PARTY']] },
 };
-const fmt = (v, d) => (v == null || v === '' ? '' : Number(v).toLocaleString('en-IN', { maximumFractionDigits: typeof d === 'number' ? d : 2 }));
-const pctf = (v) => `${(Number(v || 0) * 100).toFixed(2)}%`;
-
-/** plain sheet-style table: cols [{ k, label, num, f, w }] */
-function Grid({ cols, rows, total, height = '70vh', rowClass }) {
-  return (
-    <div className="overflow-auto border border-slate-300 bg-white" style={{ maxHeight: height }}>
-      <table className="border-separate border-spacing-0 text-[12px]">
-        <thead className="sticky top-0 z-10"><tr>
-          {cols.map((c) => <th key={c.k} style={{ minWidth: c.w }} className={`whitespace-nowrap border-b border-r border-slate-400 px-2 py-1.5 text-left text-[11px] font-bold ${c.typed ? 'bg-[#fff2cc]' : 'bg-[#d9ead3]'}`}>{c.label}</th>)}
-        </tr></thead>
-        <tbody>{rows.map((r, i) => (
-          <tr key={r.id ?? r.k ?? i} className={`odd:bg-[#eef4fc] hover:!bg-[#c9def7] ${rowClass?.(r) || ''}`}>
-            {cols.map((c) => <td key={c.k} className={`whitespace-nowrap border-b border-r border-slate-200 px-2 py-1 ${c.num ? 'text-right tabular-nums' : ''}`}>{c.render ? c.render(r) : c.f ? c.f(r[c.k], r) : r[c.k] ?? ''}</td>)}
-          </tr>
-        ))}</tbody>
-        {total && <tfoot className="sticky bottom-0"><tr>{cols.map((c) => <td key={c.k} className={`whitespace-nowrap border-t-2 border-slate-500 bg-slate-100 px-2 py-1 font-bold ${c.num ? 'text-right tabular-nums' : ''}`}>{total[c.k] ?? ''}</td>)}</tr></tfoot>}
-      </table>
-    </div>
-  );
-}
-
 /** a typed cell of OPEN ORDER - SHEET (RECO / DIRECT CANCEL / DISPATCH): click to type, blank = back to the formula */
 function TypedCell({ row, field, value, auto, can, onSaved }) {
   const [edit, setEdit] = useState(null);
@@ -127,7 +113,7 @@ function SoReports({ which }) {
 
 export default function Helpers() {
   const [sp, setSp] = useSearchParams();
-  const file = FILES[sp.get('file')] ? sp.get('file') : 'h4';
+  const file = FILES[sp.get('file')] ? sp.get('file') : 'h1';
   const tabs = FILES[file].tabs;
   const tab = tabs.some((t) => t[0] === sp.get('tab')) ? sp.get('tab') : tabs[0][0];
   const { data: meta } = useApi('/fms/meta', []);
@@ -139,7 +125,7 @@ export default function Helpers() {
         <div className="ml-auto flex gap-1">
           {Object.entries(FILES).map(([k, f]) => (
             <button key={k} onClick={() => setSp({ file: k })} className={`rounded px-3 py-1.5 text-xs font-bold ${file === k ? 'bg-[#3949ab] text-white' : 'border border-slate-400 bg-white text-slate-700 hover:bg-slate-50'}`}>
-              {k.toUpperCase()} · {k === 'h4' ? 'OPEN ORDER' : 'ORDER SO'}</button>
+              {f.short}</button>
           ))}
         </div>
       </div>
@@ -148,6 +134,12 @@ export default function Helpers() {
           : tab === 'oosheet' ? <OpenOrderSheet />
             : ['oomonth', 'ooweek', 'oopending'].includes(tab) ? <OpenReports which={tab} />
               : ['unique', 'monthly'].includes(tab) ? <SoReports which={tab} />
+              : tab === 'scot' ? <ScotSheet />
+              : tab === 'party' ? <PartyAnalysis />
+              : tab === 'odr' ? <OrderDispatch />
+              : tab === 'wkorder' ? <WeeklyPivot which="cons" /> : tab === 'topcons' ? <WeeklyPivot which="top" /> : tab === 'bfweek' ? <WeeklyPivot which="bf" />
+              : tab === 'shade' ? <ShadeSummary />
+              : tab === 'xdealer' ? <CrossSell which="dealer" /> : tab === 'xcons' ? <CrossSell which="cons" />
                 : <SalesTab key={tab} kind={tab} tab={meta.sales[tab]} />}
       </div>
       <div className="sticky bottom-0 z-20 mt-3 flex gap-1 overflow-x-auto border-t-2 border-[#3949ab] bg-slate-100 px-1 pt-1">

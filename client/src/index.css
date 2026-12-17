@@ -182,3 +182,4 @@ body { @apply bg-white text-slate-800 antialiased; }
 .dk-table th { overflow-wrap: break-word; }
 .dk-table tfoot td { overflow: visible; }
 .dk-dense th, .dk-dense td { padding-left: 3px; padding-right: 3px; }
+.tb-input { font-size: 12px; max-width: 320px; }

@@ -9,10 +9,20 @@ import { SALES_TABS, fillSalesRow, buildIndex, sellColumns, K, ymd } from './she
 export const KINDS = Object.fromEntries(Object.entries(SALES_TABS).map(([k, t]) => [k, t.title]));
 const tab = (kind) => { const t = SALES_TABS[kind]; if (!t) throw httpError(404, 'Unknown tab'); return t; };
 
-async function context() {
-  const market = new Map((await all('SELECT name, market FROM dealers')).map((d) => [K(d.name), d.market]));
-  const rate = new Map((await all(`SELECT doc_no, json_extract(cols,'$.O') r FROM sales_rows WHERE kind='so'`)).map((x) => [K(x.doc_no), x.r]));
-  return { dealerMarket: (n) => market.get(K(n)), soRate: (n) => rate.get(K(n)) };
+async function context(kind) {
+  const dl = await all('SELECT name, type, location, contact_no, contact_person, market FROM dealers');
+  const market = new Map(dl.map((d) => [K(d.name), d.market]));
+  const info = new Map(dl.map((d) => [K(d.name), { type: d.type, location: d.location, phone: d.contact_no, person: d.contact_person, market: d.market }]));
+  const ctx = { dealerMarket: (n) => market.get(K(n)), dealerInfo: (n) => info.get(K(n)) };
+  if (kind === 'cancel') {
+    const rate = new Map((await all(`SELECT doc_no, json_extract(cols,'$.O') r FROM sales_rows WHERE kind='so'`)).map((x) => [K(x.doc_no), x.r]));
+    ctx.soRate = (n) => rate.get(K(n));
+  }
+  if (kind === 'packing') {
+    const b = new Map(); for (const x of await all(`SELECT doc_no, dealer, consignee FROM sales_rows WHERE kind='booking'`)) if (!b.has(K(x.doc_no))) b.set(K(x.doc_no), { C: x.dealer, D: x.consignee });
+    ctx.bookingOf = (n) => b.get(K(n));
+  }
+  return ctx;
 }
 
 function stmt(kind, r, batchName, t) {
@@ -20,8 +30,8 @@ function stmt(kind, r, batchName, t) {
   const inputKey = T.cols.filter((c) => c.in).map((c) => r[c.col] ?? '').join('|');
   return [`INSERT INTO sales_rows(kind, doc_no, doc_date, dealer, consignee, consignee_key, qty, amount, inward_qty, dispatch_qty, cols, row_key, batch, created_at)
     VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(kind, row_key) DO NOTHING`,
-  kind, r[T.docNo] != null ? String(r[T.docNo]) : null, r[T.date], T.dealer && r[T.dealer] != null ? String(r[T.dealer]) : null,
-  T.consignee ? r[T.consignee] : null, T.consignee ? K(r[T.consignee]) : null, r[T.qty] ?? null, T.amount ? r[T.amount] ?? null : null,
+  kind, r[T.docNo] != null ? String(r[T.docNo]) : null, T.date ? r[T.date] ?? null : null, T.dealer && r[T.dealer] != null ? String(r[T.dealer]) : null,
+  T.consignee ? r[T.consignee] : null, T.consignee ? K(r[T.consignee]) : null, T.qty ? r[T.qty] ?? null : null, T.amount ? r[T.amount] ?? null : null,
   kind === 'open' ? r.F : null, kind === 'open' ? (r.I || 0) + (r.J || 0) : null, JSON.stringify(r), inputKey, batchName, t];
 }
 
@@ -34,7 +44,7 @@ function check(kind, r, i) {
 export async function saveSalesRows(kind, rows, { mode = 'append', batchName = null } = {}) {
   tab(kind);
   if (!Array.isArray(rows) || !rows.length) throw httpError(400, 'No rows to upload');
-  const ctx = await context();
+  const ctx = await context(kind);
   const t = now();
   const errors = []; const list = []; const seen = new Map();
   rows.forEach((raw, i) => {
@@ -55,7 +65,7 @@ export async function saveSalesRows(kind, rows, { mode = 'append', batchName = n
 
 /** One row typed in the form. */
 export async function addSalesRow(kind, input) {
-  const r = fillSalesRow(kind, input, await context());
+  const r = fillSalesRow(kind, input, await context(kind));
   const e = check(kind, r, 0);
   if (e) throw httpError(400, e.replace('Row 1: ', ''));
   const s = stmt(kind, r, 'Form entry', now());
@@ -71,7 +81,7 @@ export async function updateSalesRow(kind, id, input) {
   const old = JSON.parse(row.cols || '{}');
   // typed columns change; formula columns are worked out again
   const base = Object.fromEntries(T.cols.filter((c) => c.in).map((c) => [c.col, c.col in input ? input[c.col] : old[c.col]]));
-  const r = fillSalesRow(kind, base, await context());
+  const r = fillSalesRow(kind, base, await context(kind));
   const e = check(kind, r, 0);
   if (e) throw httpError(400, e.replace('Row 1: ', ''));
   const s = stmt(kind, r, row.batch, row.created_at);

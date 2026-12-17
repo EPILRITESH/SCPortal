@@ -7,7 +7,10 @@ import { requireAuth, requireRole } from '../auth.js';
 import { KINDS, saveSalesRows, addSalesRow, updateSalesRow, listSalesRows, recomputeSales } from '../sales.js';
 import { FMS_COLUMNS, FMS_EDIT, SALES_TABS, stepColumns, sheetTotals, K } from '../sheet.js';
 import { fastImport } from '../importer.js';
-import { H4_KINDS, rebuildOpenOrder, openOrderSheet, openOrderReports, setOpenManual, autoCrrNbd, soReports, openOrderFrom } from '../helpers.js';
+import { H4_KINDS, rebuildOpenOrder, openOrderSheet, openOrderReports, setOpenManual, autoCrrNbd, soReports, openOrderFrom, rules, RULE_DEFAULTS } from '../helpers.js';
+import { crossSell } from '../phase2.js';
+import { scotSheet, setCall, setNote, importScot } from '../scot.js';
+import { partyAnalysis, orderDispatchReport, weeklyPivots, shadeSummary } from '../h3.js';
 import { stepsOf, updateRecord, syncScot, parseRecord } from '../fms.js';
 
 const r = Router();
@@ -104,8 +107,20 @@ r.get('/fms/sales/:kind', async (req, res) => {
 async function afterWrite(kind) {
   if (H4_KINDS.includes(kind)) await rebuildOpenOrder();
   if (kind === 'so' || kind === 'sohist') await autoCrrNbd();
-  if (kind === 'sohist') return { updated: 0 };
+  if (kind === 'booking') await refillPacking();
+  if (!['so', 'open', 'cutreel', 'cancel', ...H4_KINDS].includes(kind)) return { updated: 0 }; // only these feed Step-4
   return recomputeSales();
+}
+/** packing data C / D (party / consignee) come from the booking of the order no (K) */
+async function refillPacking() {
+  const b = new Map(); for (const x of await all(`SELECT doc_no, dealer, consignee FROM sales_rows WHERE kind='booking'`)) if (!b.has(K(x.doc_no))) b.set(K(x.doc_no), x);
+  const upd = [];
+  for (const x of await all(`SELECT id, cols FROM sales_rows WHERE kind='packing' AND (dealer IS NULL OR dealer='')`)) {
+    const c = JSON.parse(x.cols || '{}'); const m = b.get(K(c.K)); if (!m) continue;
+    c.C = m.dealer; c.D = m.consignee; c.S = `${c.Q}-${m.dealer}-${m.consignee}`;
+    upd.push(['UPDATE sales_rows SET dealer=?, consignee=?, consignee_key=?, cols=? WHERE id=?', m.dealer, m.consignee, K(m.consignee), JSON.stringify(c), x.id]);
+  }
+  await batch(upd);
 }
 r.post('/fms/sales/:kind', canEdit, async (req, res) => {
   const row = await addSalesRow(req.params.kind, req.body || {});
@@ -258,6 +273,28 @@ r.put('/helpers/open-order/manual', canEdit, async (req, res) => {
   res.json({ ok: true });
 });
 r.get('/helpers/open-order/reports', async (req, res) => res.json(await openOrderReports()));
+r.get('/settings/rules', async (req, res) => res.json({ rules: await rules(), defaults: RULE_DEFAULTS }));
+r.put('/settings/rules', requireRole(), async (req, res) => {
+  const b = req.body || {}; const out = {};
+  for (const [k, d] of Object.entries(RULE_DEFAULTS)) if (k in b && b[k] !== '' && b[k] != null) out[k] = typeof d === 'number' ? Number(b[k]) : String(b[k]);
+  await setSetting('rules', JSON.stringify(out));
+  await run(`DELETE FROM settings WHERE key='open_order_from'`);
+  await autoCrrNbd(); await rebuildOpenOrder(); await recomputeSales();
+  res.json({ ok: true, rules: await rules() });
+});
+r.get('/helpers/crosssell', async (req, res) => {
+  // default START / STOP DATE = the previous full month (potential is per month)
+  const t = new Date(`${now().slice(0, 7)}-01T00:00:00Z`); const last = new Date(t - 864e5); const first = `${last.toISOString().slice(0, 7)}-01`;
+  res.json(await crossSell({ from: req.query.from || first, to: req.query.to || last.toISOString().slice(0, 10), dealer: req.query.dealer || '' }));
+});
+r.get('/helpers/scot', async (req, res) => res.json(await scotSheet({ month: req.query.month })));
+r.put('/helpers/scot/call', canEdit, async (req, res) => { await setCall(req.body || {}, req.user?.name); res.json({ ok: true }); });
+r.post('/helpers/scot/import', requireRole(), async (req, res) => res.json(await importScot(req.body?.table || [], req.user?.name)));
+r.put('/helpers/scot/note', canEdit, async (req, res) => { await setNote(req.body?.consignee_key, req.body?.remarks, req.user?.name); res.json({ ok: true }); });
+r.get('/helpers/h3/party', async (req, res) => res.json(await partyAnalysis({ dealer: req.query.dealer || 'ALL', consignee: req.query.consignee || 'ALL' })));
+r.get('/helpers/h3/order-dispatch', async (req, res) => res.json(await orderDispatchReport()));
+r.get('/helpers/h3/weekly', async (req, res) => res.json(await weeklyPivots({ fy: req.query.fy })));
+r.get('/helpers/h3/shade', async (req, res) => res.json(await shadeSummary({ shade: req.query.shade || 'GOLDEN YELLOW' })));
 r.get('/helpers/so/reports', async (req, res) => res.json(await soReports()));
 
 r.get('/deck/data', async (req, res) => {

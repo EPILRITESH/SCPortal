@@ -29,8 +29,17 @@ export const K = (s) => trimClean(s).toUpperCase();
 // ---------------------------------------------------------------------------
 export const ymd = (v) => {
   if (v == null || v === '') return null;
-  const m = String(v).match(/^(\d{4})-(\d{2})-(\d{2})/);
-  return m ? `${m[1]}-${m[2]}-${m[3]}` : null;
+  const t = String(v).trim();
+  let m = t.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (m) return `${m[1]}-${m[2]}-${m[3]}`;
+  // sheet / CSV dates: 01/04/2026, 1-4-26, 01-Apr-26, 01.04.2026 (day first, as the sheets show them)
+  m = t.match(/^(\d{1,2})[/.-](\d{1,2}|[A-Za-z]{3})[/.-](\d{2}|\d{4})$/);
+  if (m) {
+    const mo = /^\d+$/.test(m[2]) ? +m[2] : MON.findIndex((x) => x.toLowerCase() === m[2].toLowerCase()) + 1;
+    const y = m[3].length === 2 ? 2000 + +m[3] : +m[3];
+    if (mo >= 1 && mo <= 12 && +m[1] >= 1 && +m[1] <= 31) return `${y}-${pad(mo)}-${pad(+m[1])}`;
+  }
+  return null;
 };
 const D = (s) => new Date(`${s}T00:00:00Z`);
 const S = (d) => d.toISOString().slice(0, 10);
@@ -72,6 +81,16 @@ export const weekRange = (s) => {
 };
 /** AT month no of the financial year: Apr 01 … Mar 12 */
 export const fyMonthNo = (s) => (s ? pad(+s.slice(5, 7) >= 4 ? +s.slice(5, 7) - 3 : +s.slice(5, 7) + 9) : '');
+/** H3 week: WEEK-01/26 = the Monday-week that holds 1 April, /yy = financial year */
+export const weekNoFyMon = (s) => (s ? `${weekNoMon(s)}/${String(fyOf(s)).slice(2)}` : '');
+/** H3 week range: 30/12/24 to 05/01/25 */
+export const weekRangeYY = (s) => {
+  if (!s) return '';
+  const m = monday(s); const e = addDays(m, 6); const f = (x) => `${x.slice(8, 10)}/${x.slice(5, 7)}/${x.slice(2, 4)}`;
+  return `${f(m)} to ${f(e)}`;
+};
+/** financial quarter Q1 (Apr–Jun) … Q4 (Jan–Mar) */
+export const quarterOf = (s) => (s ? `Q${Math.floor(((+s.slice(5, 7) + 8) % 12) / 3) + 1}` : '');
 function dayDiff(a, b) { return Math.round((D(a) - D(b)) / 864e5); }
 
 // ---------------------------------------------------------------------------
@@ -142,6 +161,89 @@ export const SALES_TABS = {
       c('G', 'B (NO OF BILLS)', 'bills_cons', { type: 'number' }), c('H', 'NBD&CRR (Consignee)', 'nbd_cons'), c('I', 'Party P.O.', 'party_po', { in: 1 }),
       c('J', 'Quantity', 'qty', { in: 1, type: 'number', req: 1 }), c('K', 'Amount', 'amount', { in: 1, type: 'number', req: 1 }), c('L', 'Month', 'month'), c('M', 'WEEK', 'week')],
   },
+  // ---- DISPATCH file: bill-wise dispatch ('DS…' bill = LOCAL, 'EX…' bill = EXPORT). Feeds H1 SCOT (last dispatch date / qty) and H3.
+  dispatch: {
+    title: 'Dispatch Data', helper: 'disp', date: 'A', dealer: 'B', consignee: 'C', docNo: 'D', qty: 'H', amount: 'J',
+    cols: [c('A', 'Date', 'date', { in: 1, type: 'date', req: 1 }), c('B', 'Dealer Name', 'dealer', { in: 1, req: 1, master: 'dealer' }), c('C', 'Consignee Name', 'consignee', { in: 1, req: 1 }),
+      c('D', 'Bill No.', 'bill_no', { in: 1 }), c('E', 'BF', 'bf', { in: 1 }), c('F', 'GSM', 'gsm', { in: 1 }), c('G', 'Size', 'size', { in: 1 }),
+      c('H', 'Qty', 'qty', { in: 1, type: 'number', req: 1 }), c('I', 'Rate', 'rate', { in: 1, type: 'number' }), c('J', 'Amount', 'amount', { type: 'number' }),
+      c('K', 'Month', 'month'), c('L', 'Week', 'week'), c('M', 'LOCAL / EXPORT', 'market'),
+      c('N', 'Local amt', 'local_amt', { type: 'number' }), c('O', 'Export amt', 'export_amt', { type: 'number' }), c('P', 'Local qty', 'local_qty', { type: 'number' }),
+      c('Q', 'Export Qty', 'export_qty', { type: 'number' }), c('R', 'Location', 'location'), c('S', 'DEALER / DIRECT', 'dd'), c('T', 'party name (handler)', 'handler')],
+  },
+  // ---- H5 cross-sell masters
+  potential: {
+    title: 'DEALER POTENTIAL (cross-sell)', helper: 'h5', date: null, dealer: 'A', consignee: null, docNo: 'A', qty: 'B', amount: null,
+    cols: [c('A', 'Customer Name (DEALER)', 'dealer', { in: 1, req: 1, master: 'dealer' }), c('B', 'Total Bussiness available With This Client (QTY (MT))/MONTH', 'potential', { in: 1, type: 'number', req: 1 })],
+  },
+  product: {
+    title: 'PRODUCT LIST SKU', helper: 'h5', date: null, dealer: null, consignee: null, docNo: 'A', qty: null, amount: null,
+    cols: [c('A', 'PRODUCT LIST', 'product', { in: 1, req: 1 })],
+  },
+  // ---- H3 · SC (CLIENT NATURE SHEET) HELPER SHEET -3
+  booking: {
+    title: 'all booking data', helper: 'h3', date: 'B', dealer: 'C', consignee: 'D', docNo: 'A', qty: 'K', amount: null,
+    cols: [c('A', 'order no', 'order_no', { in: 1, req: 1 }), c('B', 'Order Date', 'date', { in: 1, type: 'date', req: 1 }), c('C', 'Dealer Name', 'dealer', { in: 1, req: 1, master: 'dealer' }),
+      c('D', 'Consignee Name', 'consignee', { in: 1, req: 1 }), c('E', 'Party P.O.', 'party_po', { in: 1 }), c('F', 'BF', 'bf', { in: 1 }), c('G', 'GSM', 'gsm', { in: 1 }),
+      c('H', 'Size', 'size', { in: 1 }), c('I', 'Color', 'color', { in: 1, options: ['NATURAL', 'GOLDEN YELLOW', 'CADBURY BROWN'] }), c('J', 'Combo', 'combo'),
+      c('K', 'Quantity', 'qty', { in: 1, type: 'number', req: 1 }), c('L', 'week day', 'weekday'), c('M', 'BF  Color', 'bf_color'), c('N', 'DEALER / DIRECT', 'dd'),
+      c('O', 'Week Range', 'week_range'), c('P', 'Week', 'week'), c('Q', 'Month', 'month'), c('R', 'Month No.', 'month_no'), c('S', 'Quarter', 'quarter'),
+      c('T', 'Dealer Name (handler)', 'handler'), c('U', 'UID', 'uid')],
+  },
+  packing: {
+    title: 'packing data', helper: 'h3', date: 'A', dealer: 'C', consignee: 'D', docNo: 'B', qty: 'I', amount: null,
+    cols: [c('A', 'Pack.Date', 'date', { in: 1, type: 'date', req: 1 }), c('B', 'Reel No', 'reel_no', { in: 1, req: 1 }), c('C', 'PARTY NAME', 'dealer'), c('D', 'CONGINEE NAME', 'consignee'),
+      c('E', 'BF', 'bf', { in: 1 }), c('F', 'GSM', 'gsm', { in: 1 }), c('G', 'Size', 'size', { in: 1 }), c('H', 'color', 'color', { in: 1 }), c('I', 'Net Wt.', 'qty', { in: 1, type: 'number', req: 1 }),
+      c('J', 'Joints', 'joints', { in: 1 }), c('K', 'Order', 'order_no', { in: 1 }), c('L', 'Agbord', 'agbord', { in: 1 }), c('M', 'Raping', 'raping', { in: 1 }), c('N', 'Remark', 'remark', { in: 1 }),
+      c('O', 'Jumbo No.', 'jumbo', { in: 1 }), c('P', 'Diameter', 'diameter', { in: 1 }), c('Q', 'WEEK NO.', 'week'), c('R', 'WEEK RANGE', 'week_range'), c('S', 'UNIQUE CODE', 'uid'),
+      c('T', 'RUN WEEK', 'run_week'), c('U', 'RUN MONTH', 'run_month')],
+  },
+  // ---- masters (one copy each; H1 Consignee Details / DEALER-DIRECT-EXPORT and H5 consignee data are the same list)
+  consignee: {
+    title: 'consignee data', helper: 'master', date: null, dealer: 'B', consignee: 'A', docNo: 'A', qty: null, amount: null,
+    cols: [c('A', 'CONSIGNEE NAME', 'consignee', { in: 1, req: 1 }), c('B', 'DEALER NAME', 'dealer', { in: 1, master: 'dealer' }), c('C', 'TYPE', 'type', { in: 1, options: ['DEALER', 'DIRECT', 'EXPORT'] }),
+      c('D', 'NUMBER (CONSIGNEE)', 'phone', { in: 1 }), c('E', 'Email (CONSGINEE)', 'email', { in: 1 }), c('F', 'CONTACT PERSON (CONSIGNEE)', 'person', { in: 1 }),
+      c('G', 'LOCAL / EXPORT', 'market', { in: 1, options: ['LOCAL', 'EXPORT'] })],
+  },
+  dc: {
+    title: 'New DC Sheet', helper: 'h1', date: null, dealer: 'B', consignee: 'A', docNo: 'A', qty: null, amount: null,
+    cols: [c('A', 'CONSIGNEE NAME (DC CLIENT)', 'consignee', { in: 1, req: 1 }), c('B', 'DEALER NAME', 'dealer', { in: 1, master: 'dealer' })],
+  },
+  superdc: {
+    title: 'New Super DC Sheet', helper: 'h1', date: null, dealer: 'B', consignee: 'A', docNo: 'A', qty: null, amount: null,
+    cols: [c('A', 'SUPER DC CLIENT (GC)', 'consignee', { in: 1, req: 1 }), c('B', 'DEALER NAME', 'dealer', { in: 1, master: 'dealer' })],
+  },
+  capacity: {
+    title: '4) Consignee Wise / Qty Wise', helper: 'h1', date: null, dealer: null, consignee: 'A', docNo: 'A', qty: 'B', amount: null,
+    cols: [c('A', 'CONSIGNEE NAME', 'consignee', { in: 1, req: 1 }), c('B', 'CAPACITY MT/Month (SCOPE OF WORK)', 'capacity', { in: 1, type: 'number', req: 1 })],
+  },
+  otd: {
+    title: 'FMS -3 OTD (pending order)', helper: 'h1', date: null, dealer: null, consignee: 'A', docNo: 'A', qty: 'B', amount: null,
+    cols: [c('A', 'CONSIGNEE NAME', 'consignee', { in: 1, req: 1 }), c('B', 'PENDING QTY (kg)', 'pending', { in: 1, type: 'number', req: 1 })],
+  },
+  credit: {
+    title: 'CREDIT LIMIT SHEET', helper: 'h1', date: null, dealer: null, consignee: 'A', docNo: 'A', qty: null, amount: 'C',
+    cols: [c('A', 'Party', 'party', { in: 1, req: 1 }), c('B', 'Credit Limit Approved', 'limit', { in: 1, type: 'number' }), c('C', 'Outstanding Amount', 'outstanding', { in: 1, type: 'number' }),
+      c('D', 'Balance', 'balance', { type: 'number' }), c('E', 'Payment Terms', 'terms', { in: 1 })],
+  },
+  payment: {
+    title: 'PAYMENT SHEET (outstanding)', helper: 'h1', date: null, dealer: null, consignee: 'A', docNo: 'A', qty: null, amount: 'B',
+    cols: [c('A', 'Party', 'party', { in: 1, req: 1 }), c('B', 'OUTSTANDING AMOUNT', 'outstanding', { in: 1, type: 'number', req: 1 })],
+  },
+  qc: {
+    title: 'QC SHEET', helper: 'h1', date: 'A', dealer: null, consignee: 'B', docNo: 'C', qty: null, amount: null,
+    cols: [c('A', 'Date', 'date', { in: 1, type: 'date' }), c('B', 'Consignee Name', 'consignee', { in: 1, req: 1 }), c('C', 'QC TYPE', 'qc_type', { in: 1, req: 1 }), c('D', 'Remark', 'remark', { in: 1 })],
+  },
+  exporttrack: {
+    title: 'EXPORT -TRACKING SHEET', helper: 'h1', date: 'C', dealer: null, consignee: 'A', docNo: 'B', qty: 'F', amount: null,
+    cols: [c('A', 'Consignee Name', 'consignee', { in: 1, req: 1 }), c('B', 'Bill No.', 'bill_no', { in: 1 }), c('C', 'Date', 'date', { in: 1, type: 'date' }), c('D', 'GSM', 'gsm', { in: 1 }),
+      c('E', 'BF', 'bf', { in: 1 }), c('F', 'QTY', 'qty', { in: 1, type: 'number' }), c('G', '$ RATE', 'usd_rate', { in: 1, type: 'number' }), c('H', 'ETA', 'eta', { in: 1, type: 'date' }),
+      c('I', 'EXPORT PAYMENT RECEIVED AMOUNT', 'received', { in: 1, type: 'number' }), c('J', 'EXPORT DELAY DAYS PAYMENT RECEIVED', 'delay', { in: 1, type: 'number' })],
+  },
+  redclient: {
+    title: 'RED CLIENT', helper: 'h1', date: null, dealer: 'A', consignee: 'B', docNo: 'B', qty: null, amount: null,
+    cols: [c('A', 'DEALER NAME', 'dealer', { in: 1, master: 'dealer' }), c('B', 'CONSIGNEE NAME', 'consignee', { in: 1, req: 1 }), c('C', 'REASON', 'reason', { in: 1 })],
+  },
 };
 SALES_TABS.so.dealer = 'C'; SALES_TABS.open.dealer = 'D'; SALES_TABS.cutreel.dealer = 'B';
 SALES_TABS.so.note = 'D / E / G / H left empty are worked out by themselves: bills of the dealer / consignee in the 180 days before the SO date (> 0 = CRR, else NBD).';
@@ -198,6 +300,25 @@ export function fillSalesRow(kind, input, ctx = {}) {
     keep('J', () => (r.H != null && r.I != null ? r.H * r.I : null));
     keep('K', () => monthText(A)); keep('L', () => weekNo(A)); keep('M', () => yearText(A));
     keep('N', () => (A ? `${P(r.B)}-${P(r.C)}-${P(r.L)}` : ''));
+  } else if (kind === 'dispatch') {
+    keep('J', () => (r.H != null && r.I != null ? r.H * r.I : null));
+    keep('K', () => (A ? `${MON[+A.slice(5, 7) - 1]}-${A.slice(2, 4)}` : '')); keep('L', () => weekNo(A));
+    keep('M', () => { const b = txt(r.D).toUpperCase(); return b.startsWith('DS') ? 'LOCAL' : b.startsWith('EX') ? 'EXPORT' : ''; });
+    keep('N', () => (r.M === 'LOCAL' ? r.J : null)); keep('O', () => (r.M === 'EXPORT' ? r.J : null));
+    keep('P', () => (r.M === 'LOCAL' ? r.H : null)); keep('Q', () => (r.M === 'EXPORT' ? r.H : null));
+    { const di = ctx.dealerInfo?.(r.B); keep('R', () => di?.location || ''); keep('S', () => (di?.type || '').toUpperCase()); keep('T', () => di?.person || ''); }
+  } else if (kind === 'booking') {
+    const Bd = r.B;
+    keep('J', () => [txt(r.F), txt(r.G), txt(r.I)].join('-')); keep('L', () => (Bd ? ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][D(Bd).getUTCDay()] : ''));
+    keep('M', () => `${txt(r.F)}  ${txt(r.I)}`); keep('N', () => (ctx.dealerInfo?.(r.C)?.type || '').toUpperCase());
+    keep('O', () => weekRangeYY(Bd)); keep('P', () => weekNoFyMon(Bd)); keep('Q', () => monthText(Bd)); keep('R', () => fyMonthNo(Bd)); keep('S', () => quarterOf(Bd));
+    keep('T', () => ctx.dealerInfo?.(r.C)?.person || ''); keep('U', () => `${txt(r.C)}//${txt(r.D)}`);
+  } else if (kind === 'packing') {
+    const b = ctx.bookingOf?.(r.K);
+    keep('C', () => b?.C || ''); keep('D', () => b?.D || '');
+    keep('Q', () => weekNoFyMon(A)); keep('R', () => weekRangeYY(A)); keep('S', () => `${weekNoFyMon(A)}-${txt(r.C)}-${txt(r.D)}`);
+  } else if (kind === 'credit') {
+    keep('D', () => (r.B ?? 0) - (r.C ?? 0));
   } else if (kind === 'cancel') {
     // G: the full SO number (sheet built it as "S" & 5 digits & "2526"; the ERP number in D is used when given)
     keep('G', () => r.D || (r.B != null ? `S${pad(r.B, 5)}${A ? `${String(fyOf(A)).slice(2)}${String(fyOf(A) + 1).slice(2)}` : ''}` : ''));

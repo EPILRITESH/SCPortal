@@ -227,13 +227,45 @@ function DeckTargets() {
   );
 }
 
+const RULES = [
+  ['crr_days', 'CRR / NBD window (days)', 'A dealer / consignee with a bill in the last N days is CRR, else NBD (ORDER SHEET SO D, E, G, H).', 'number'],
+  ['active_days', 'Active customer (days)', 'Order frequency / week on the SCOT sheet counts order dates of the last N days.', 'number'],
+  ['avg_months', 'Avg order size (months)', 'SCOT avg order size / month = SO qty of the last N months ÷ N.', 'number'],
+  ['bfgsm_days', 'BF / GSM / shade window (days)', 'SCOT BF, GSM and 3 shade = unique values of the last N days.', 'number'],
+  ['default_rate', 'Default rate (₹/kg)', 'AMT (30/-) = qty × this rate when no rate is known.', 'number'],
+  ['open_order_from', 'Open orders fill FMS-31 from', 'H4 orders dated on/after this go to FMS-31 → OPEN ORDER.', 'date'],
+  ['report_shade', 'Order & dispatch report shade', 'H3 ORDER AND DISPATCH REPORT counts only this shade.', 'text'],
+  ['report_from', 'Order & dispatch report from', '', 'date'], ['report_to', 'Order & dispatch report to (not included)', '', 'date'],
+];
+function Rules() {
+  const [d, setD] = useState(null);
+  const [saving, setSaving] = useState(false);
+  useEffect(() => { api('/settings/rules').then(setD); }, []);
+  if (!d) return <Spinner />;
+  const save = async () => { setSaving(true); try { const o = await api('/settings/rules', { method: 'PUT', body: d.rules }); setD({ ...d, rules: o.rules }); toast('Rules saved – sheets recalculated'); } finally { setSaving(false); } };
+  return (
+    <Card title="Rules that were typed inside the sheet formulas" actions={<Button size="sm" onClick={save} disabled={saving}>Save</Button>}>
+      <p className="mb-3 text-sm text-slate-600">Financial year starts in April; week 1 is the week of 1 April. Planned times (7 pm, Sunday + holidays off) are under <b>Calendar &amp; holidays</b>; person names are <b>Users</b>.</p>
+      <div className="grid gap-3 md:grid-cols-2">
+        {RULES.map(([k, label, help, type]) => (
+          <label key={k} className="text-xs text-slate-600"><span className="font-semibold text-slate-700">{label}</span>
+            <input type={type} step="any" className="input mt-0.5" value={d.rules[k] ?? ''} placeholder={String(d.defaults[k])}
+              onChange={(e) => setD({ ...d, rules: { ...d.rules, [k]: e.target.value } })} />
+            {help && <span className="mt-0.5 block text-[11px] text-slate-500">{help} Default {String(d.defaults[k])}.</span>}
+          </label>
+        ))}
+      </div>
+    </Card>
+  );
+}
+
 export default function Settings() {
   const [tab, setTab] = useState('users');
-  const T = { users: Users, masters: Masters, calendar: CalendarTab, steps: Steps, deck: DeckTargets, backup: Backup }[tab];
+  const T = { users: Users, masters: Masters, calendar: CalendarTab, steps: Steps, deck: DeckTargets, rules: Rules, backup: Backup }[tab];
   return (
     <>
       <PageHeader title="Settings" />
-      <div className="mb-4"><Tabs value={tab} onChange={setTab} tabs={[{ value: 'users', label: 'Users' }, { value: 'masters', label: 'Drop-down lists' }, { value: 'calendar', label: 'Calendar & holidays' }, { value: 'steps', label: 'Step doer & TAT' }, { value: 'deck', label: 'Deck targets' }, { value: 'backup', label: 'Backup' }]} /></div>
+      <div className="mb-4"><Tabs value={tab} onChange={setTab} tabs={[{ value: 'users', label: 'Users' }, { value: 'masters', label: 'Drop-down lists' }, { value: 'calendar', label: 'Calendar & holidays' }, { value: 'steps', label: 'Step doer & TAT' }, { value: 'deck', label: 'Deck targets' }, { value: 'rules', label: 'Rules' }, { value: 'backup', label: 'Backup' }]} /></div>
       <T />
     </>
   );

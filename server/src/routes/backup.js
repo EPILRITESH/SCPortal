@@ -55,6 +55,11 @@ export async function backupTabs() {
   tabs.Dealers = { columns: ['Dealer', 'Type', 'Location', 'Contact no', 'Email', 'Contact person', 'Local/Export', 'Dream client', 'Active'],
     rows: (await all('SELECT * FROM dealers ORDER BY name')).map((x) => [x.name, x.type, x.location, x.contact_no, x.email, x.contact_person, x.market, x.dream, x.active].map(cell)) };
   tabs.Holidays = { columns: ['Date', 'Name'], rows: (await all('SELECT * FROM holidays ORDER BY date')).map((h) => [h.date, h.name]) };
+  tabs['SCOT – calling status'] = { columns: ['Consignee', 'Date', 'Status', 'Remark', 'Updated at', 'By'],
+    rows: (await all('SELECT * FROM scot_calls ORDER BY consignee_key, date')).map((x) => [x.consignee_key, x.date, x.status, x.remark, x.updated_at, x.updated_by].map(cell)) };
+  tabs['SCOT – remarks'] = { columns: ['Consignee', 'Remarks', 'Updated at', 'By'], rows: (await all('SELECT * FROM scot_notes ORDER BY consignee_key')).map((x) => [x.consignee_key, x.remarks, x.updated_at, x.updated_by].map(cell)) };
+  tabs['OPEN ORDER – typed RECO / DIRECT CANCEL'] = { columns: ['UID', 'RECO QTY', 'DIRECT CANCEL QTY', 'DISPATCH QTY', 'Updated at', 'By'],
+    rows: (await all('SELECT * FROM open_order_manual ORDER BY uid')).map((x) => [x.uid, x.reco, x.direct_cancel, x.dispatch, x.updated_at, x.updated_by].map(cell)) };
   return tabs;
 }
 

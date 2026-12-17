@@ -88,7 +88,14 @@ function BulkUpload({ kind, tab, onClose, onDone }) {
   const send = async () => {
     setBusy(true); setError(null);
     try {
-      const x = await api(`/fms/sales/${kind}/bulk`, { method: 'POST', body: { rows, mode, file: sheet.name } });
+      // big tabs go in parts of 1,500 rows (the first part replaces the tab when asked)
+      const x = { received: 0, added: 0, skipped: 0, errors: [], error_count: 0 };
+      for (let i = 0; i < rows.length; i += 1500) {
+        const o = await api(`/fms/sales/${kind}/bulk`, { method: 'POST', body: { rows: rows.slice(i, i + 1500), mode: i ? 'append' : mode, file: sheet.name } });
+        x.received += o.received; x.added += o.added; x.skipped += o.skipped; x.error_count += o.error_count;
+        x.errors.push(...(o.errors || []).map((e) => ({ ...e, row: e.row + i, error: e.error.replace(/^Row \d+/, `Row ${e.row + i}`) })));
+        setResult({ ...x, progress: `${Math.min(i + 1500, rows.length)} / ${rows.length}` });
+      }
       setResult(x); toast(`${x.added} rows added to ${tab.title}`); onDone();
     } catch (e) { setError(e.message); } finally { setBusy(false); }
   };
@@ -121,7 +128,7 @@ function BulkUpload({ kind, tab, onClose, onDone }) {
           </div>
         </>
       )}
-      {result && <div className="mt-3 rounded bg-emerald-50 px-3 py-2 text-sm text-emerald-800">Received {result.received} · added {result.added} · already there {result.skipped} · not loaded {result.error_count} · enquiries recalculated {result.recomputed}
+      {result && <div className="mt-3 rounded bg-emerald-50 px-3 py-2 text-sm text-emerald-800">Received {result.received} · added {result.added} · already there {result.skipped} · not loaded {result.error_count}{result.progress ? ` · sending ${result.progress}…` : ""}
         {result.errors?.slice(0, 5).map((e) => <div key={e.row} className="text-rose-700">{e.error}</div>)}</div>}
       <div className="mt-3"><ErrorBox error={error} /></div>
     </Modal>
@@ -156,7 +163,7 @@ export default function SalesTab({ kind, tab }) {
         {can && <TbButton icon={Plus} primary onClick={() => setForm({})}>Add row</TbButton>}
       </>}>
         <TbSearch value={q} onChange={setQ} placeholder="Search any column" />
-        <TbMonth value={month} onChange={setMonth} />
+        {tab.date && <TbMonth value={month} onChange={setMonth} />}
         <TbNote>{data?.total ?? '…'} rows</TbNote>
       </Toolbar>
       {loading && !data ? <Spinner /> : !data?.rows.length ? <Empty /> : (
@@ -188,7 +195,7 @@ export default function SalesTab({ kind, tab }) {
         </div>
       )}
       {tab.note && <p className="mt-1 text-xs font-semibold text-[#3949ab]">{tab.note}</p>}
-      <p className="mt-1 text-xs text-slate-400">Yellow = typed / uploaded · Green = formula, filled by itself. Every change recalculates SELL DATA (Step-4) in the FMS tab.</p>
+      <p className="mt-1 text-xs text-slate-400">Yellow = typed / uploaded · Green = formula, filled by itself.{!tab.helper || tab.helper === 'h4' ? ' Every change recalculates SELL DATA (Step-4) in the FMS tab.' : ''} Bulk upload takes the sheet tab downloaded as CSV / Excel (dates like 01/04/2026 are fine).</p>
       {form && <RowForm kind={kind} tab={tab} row={form.id ? form : null} onClose={() => setForm(null)} onSaved={reload} />}
       {bulk && <BulkUpload kind={kind} tab={tab} onClose={() => setBulk(false)} onDone={reload} />}
     </>

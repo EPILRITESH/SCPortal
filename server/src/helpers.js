@@ -27,7 +27,25 @@ export const H4_KINDS = ['inward', 'somade', 'cancelqty'];
 async function rowsOf(kind) {
   return (await all('SELECT id, cols FROM sales_rows WHERE kind=? ORDER BY doc_date, id', kind)).map((x) => ({ id: x.id, ...J(x.cols) }));
 }
-export const openOrderFrom = async () => (await setting('open_order_from')) || '2026-04-01';
+export const openOrderFrom = async () => (await rules()).open_order_from;
+
+/** rules that were typed inside the sheet formulas, now one place (Settings → Rules) */
+export const RULE_DEFAULTS = {
+  crr_days: 180, // CRR / NBD: bills of the dealer / consignee in the last N days
+  active_days: 90, // 'Active' customer: ordered in the last N days (SCOT order frequency window)
+  avg_months: 6, // SCOT avg order size / month: SO qty of the last N months ÷ N
+  bfgsm_days: 180, // SCOT BF / GSM / shade: unique values of the last N days
+  default_rate: 30, // AMT (30/-): qty × rate when no rate is known
+  open_order_from: '2026-04-01', // orders from this date fill FMS-31 → OPEN ORDER
+  report_shade: 'GOLDEN YELLOW', // H3 ORDER AND DISPATCH REPORT shade
+  report_from: '2026-04-01', report_to: '2027-01-01',
+};
+export async function rules() {
+  let saved = {};
+  try { saved = JSON.parse((await setting('rules')) || '{}'); } catch { saved = {}; }
+  const legacy = await setting('open_order_from');
+  return { ...RULE_DEFAULTS, ...(legacy ? { open_order_from: legacy } : {}), ...saved };
+}
 
 /** OPEN ORDER - SHEET rows (A … T) from the three pasted tabs */
 export async function openOrderSheet() {
@@ -128,7 +146,8 @@ export async function autoCrrNbd() {
   const byDealer = new Map(); const byCons = new Map();
   const push = (m, k, d) => { if (!m.has(k)) m.set(k, []); m.get(k).push(d); };
   for (const r of rows) if (r.A) { push(byDealer, K(r.C), r.A); push(byCons, K(r.F), r.A); }
-  const minus180 = (s) => { const d = new Date(`${s}T00:00:00Z`); d.setUTCDate(d.getUTCDate() - 180); return d.toISOString().slice(0, 10); };
+  const days = +(await rules()).crr_days || 180;
+  const minus180 = (s) => { const d = new Date(`${s}T00:00:00Z`); d.setUTCDate(d.getUTCDate() - days); return d.toISOString().slice(0, 10); };
   const count = (list, a) => { const lo = minus180(a); return (list || []).filter((d) => d > lo && d < a).length; };
   const upd = [];
   for (const r of todo) {
