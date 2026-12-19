@@ -5,7 +5,7 @@ import { Plus, Trash2, KeyRound, RefreshCw } from 'lucide-react';
 import { useApi, PageHeader, Tabs, Card, Button, Field, Select, Modal, ErrorBox, Badge, Spinner, toast } from '../components/ui';
 import { useConfig } from '../config';
 import { api } from '../api';
-import { useEnv, prodOnly } from '../env';
+import { useEnv, testOnly } from '../env';
 
 function Users() {
   const { roles } = useConfig();
@@ -262,7 +262,7 @@ function Rules() {
 
 export default function Settings() {
   const [tab, setTab] = useState('users');
-  const live = prodOnly(useEnv()); // Rules: production portal only
+  const live = testOnly(useEnv()); // Rules: test portal only
   const T = { users: Users, masters: Masters, calendar: CalendarTab, steps: Steps, deck: DeckTargets, rules: live ? Rules : Users, backup: Backup }[tab];
   return (
     <>

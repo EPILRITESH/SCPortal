@@ -5,7 +5,7 @@ import { LayoutDashboard, ListChecks, Settings, BookOpen, LogOut, Menu, X, Table
 import { api, auth } from '../api';
 import { useConfig, Icon } from '../config';
 import ChangePassword from './ChangePassword';
-import { useEnv, prodOnly } from '../env';
+import { useEnv, testOnly } from '../env';
 
 export default function Layout() {
   const { app, roles } = useConfig();
@@ -26,7 +26,7 @@ export default function Layout() {
     { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
     { to: '/looker', label: 'Looker', icon: ListChecks, badge: due },
     { to: '/fms', label: 'FMS-31 CRR', icon: Table2 },
-    ...(prodOnly(envName) ? [{ to: '/helpers', label: 'Helper Sheets', icon: Layers }] : []),
+    ...(testOnly(envName) ? [{ to: '/helpers', label: 'Helper Sheets', icon: Layers }] : []),
     { section: 'Help' },
     { to: '/guide', label: 'Process Guide', icon: BookOpen },
     ...(user?.role === 'admin' ? [{ to: '/settings', label: 'Settings', icon: Settings }] : []),

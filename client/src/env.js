@@ -11,5 +11,5 @@ export function useEnv() {
   return env;
 }
 
-/** Helper Sheets and Settings → Rules are shown on the production portal only. */
-export const prodOnly = (env) => env === 'live';
+/** Helper Sheets and Settings → Rules: test portal only (and the developer's local copy, where they are built). Not on live. */
+export const testOnly = (env) => env === 'test' || env === 'local';
