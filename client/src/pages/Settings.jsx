@@ -5,6 +5,7 @@ import { Plus, Trash2, KeyRound, RefreshCw } from 'lucide-react';
 import { useApi, PageHeader, Tabs, Card, Button, Field, Select, Modal, ErrorBox, Badge, Spinner, toast } from '../components/ui';
 import { useConfig } from '../config';
 import { api } from '../api';
+import { useEnv, prodOnly } from '../env';
 
 function Users() {
   const { roles } = useConfig();
@@ -261,11 +262,12 @@ function Rules() {
 
 export default function Settings() {
   const [tab, setTab] = useState('users');
-  const T = { users: Users, masters: Masters, calendar: CalendarTab, steps: Steps, deck: DeckTargets, rules: Rules, backup: Backup }[tab];
+  const live = prodOnly(useEnv()); // Rules: production portal only
+  const T = { users: Users, masters: Masters, calendar: CalendarTab, steps: Steps, deck: DeckTargets, rules: live ? Rules : Users, backup: Backup }[tab];
   return (
     <>
       <PageHeader title="Settings" />
-      <div className="mb-4"><Tabs value={tab} onChange={setTab} tabs={[{ value: 'users', label: 'Users' }, { value: 'masters', label: 'Drop-down lists' }, { value: 'calendar', label: 'Calendar & holidays' }, { value: 'steps', label: 'Step doer & TAT' }, { value: 'deck', label: 'Deck targets' }, { value: 'rules', label: 'Rules' }, { value: 'backup', label: 'Backup' }]} /></div>
+      <div className="mb-4"><Tabs value={tab} onChange={setTab} tabs={[{ value: 'users', label: 'Users' }, { value: 'masters', label: 'Drop-down lists' }, { value: 'calendar', label: 'Calendar & holidays' }, { value: 'steps', label: 'Step doer & TAT' }, { value: 'deck', label: 'Deck targets' }, ...(live ? [{ value: 'rules', label: 'Rules' }] : []), { value: 'backup', label: 'Backup' }]} /></div>
       <T />
     </>
   );

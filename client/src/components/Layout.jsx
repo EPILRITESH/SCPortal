@@ -5,6 +5,7 @@ import { LayoutDashboard, ListChecks, Settings, BookOpen, LogOut, Menu, X, Table
 import { api, auth } from '../api';
 import { useConfig, Icon } from '../config';
 import ChangePassword from './ChangePassword';
+import { useEnv, prodOnly } from '../env';
 
 export default function Layout() {
   const { app, roles } = useConfig();
@@ -13,8 +14,8 @@ export default function Layout() {
   const [user, setUser] = useState(auth.user);
   const nav = useNavigate();
   const loc = useLocation();
-  const [envName, setEnvName] = useState('');
-  useEffect(() => { api('/health').then((h) => { setEnvName(h.env); if (h.env === 'test') document.title = 'TEST · ' + document.title.replace(/^TEST · /, ''); }).catch(() => {}); }, []);
+  const envName = useEnv();
+  useEffect(() => { if (envName === 'test') document.title = 'TEST · ' + document.title.replace(/^TEST · /, ''); }, [envName]);
 
   useEffect(() => {
     setOpen(false);
@@ -25,7 +26,7 @@ export default function Layout() {
     { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
     { to: '/looker', label: 'Looker', icon: ListChecks, badge: due },
     { to: '/fms', label: 'FMS-31 CRR', icon: Table2 },
-    { to: '/helpers', label: 'Helper Sheets', icon: Layers },
+    ...(prodOnly(envName) ? [{ to: '/helpers', label: 'Helper Sheets', icon: Layers }] : []),
     { section: 'Help' },
     { to: '/guide', label: 'Process Guide', icon: BookOpen },
     ...(user?.role === 'admin' ? [{ to: '/settings', label: 'Settings', icon: Settings }] : []),
