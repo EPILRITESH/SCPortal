@@ -199,7 +199,7 @@ export default function FmsGrid({ meta }) {
           <button disabled={page >= pages} onClick={() => setPage(page + 1)} className="rounded p-1 hover:bg-slate-100 disabled:opacity-30"><ChevronRight className="h-4 w-4" /></button>
         </div>
       )}
-      <p className="mt-1 text-xs text-slate-400">Yellow headers = typed by SC in the sheet (click the cell). Green headers = formula / Looker, filled automatically. Delay: planned date − actual date (minus = late), like the sheet.</p>
+      <p className="mt-1 text-xs text-slate-400">Yellow headers = typed by SC in the sheet (click the cell). Green headers = formula / Rescue Board, filled automatically. Delay: planned date − actual date (minus = late), like the sheet.</p>
       {task && <StepModal task={task} onClose={() => setTask(null)} onDone={reload} />}
       {adding && <RecordForm proc={p} onClose={() => setAdding(false)} onSaved={() => { setAdding(false); reload(); }} />}
     </>

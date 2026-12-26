@@ -10,16 +10,6 @@ import RecordDetail from './pages/RecordDetail';
 import Settings from './pages/Settings';
 import Guide from './pages/Guide';
 import Fms31 from './pages/Fms31';
-import Helpers from './pages/Helpers';
-import Crr from './pages/Crr';
-import { useEnv, testOnly } from './env';
-
-// Helper Sheets: test portal only (live goes back to the Dashboard)
-function TestOnly({ children }) {
-  const env = useEnv();
-  if (env === null) return null;
-  return testOnly(env) ? children : <Navigate to="/" replace />;
-}
 
 function Private({ children }) {
   return auth.token ? children : <Navigate to="/login" replace />;
@@ -33,10 +23,11 @@ export default function App() {
         <Route path="/login" element={<Login />} />
         <Route element={<Private><Layout /></Private>}>
           <Route index element={<Deck />} />
-          <Route path="looker" element={<Looker />} />
+          <Route path="rescue-board" element={<Looker />} />
+          <Route path="looker" element={<Navigate to="/rescue-board" replace />} />
           <Route path="deck" element={<Navigate to="/" replace />} />
-          <Route path="helpers" element={<TestOnly><Helpers /></TestOnly>} />
-          <Route path="crr" element={<TestOnly><Crr /></TestOnly>} />
+          <Route path="helpers" element={<Navigate to="/fms?tab=helpers" replace />} />
+          <Route path="crr" element={<Navigate to="/fms?tab=crrcall" replace />} />
           <Route path="p/:process" element={<Navigate to="/fms" replace />} />
           <Route path="p/:process/:id" element={<RecordDetail />} />
           <Route path="guide" element={<Guide />} />

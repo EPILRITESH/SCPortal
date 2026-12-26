@@ -1,11 +1,11 @@
 // App shell: dark-green sidebar (built from the processes in project.config.js) + page area.
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { LayoutDashboard, ListChecks, Settings, BookOpen, LogOut, Menu, X, Table2, Layers, PhoneCall } from 'lucide-react';
+import { LayoutDashboard, ListChecks, Settings, BookOpen, LogOut, Menu, X, Table2 } from 'lucide-react';
 import { api, auth } from '../api';
 import { useConfig, Icon } from '../config';
 import ChangePassword from './ChangePassword';
-import { useEnv, testOnly } from '../env';
+import { useEnv } from '../env';
 
 export default function Layout() {
   const { app, roles } = useConfig();
@@ -24,9 +24,8 @@ export default function Layout() {
 
   const NAV = [
     { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
-    { to: '/looker', label: 'Looker', icon: ListChecks, badge: due },
+    { to: '/rescue-board', label: 'Rescue Board', icon: ListChecks, badge: due },
     { to: '/fms', label: 'FMS-31 CRR', icon: Table2 },
-    ...(testOnly(envName) ? [{ to: '/crr', label: 'CRR Calling', icon: PhoneCall }, { to: '/helpers', label: 'Helper Sheets', icon: Layers }] : []),
     { section: 'Help' },
     { to: '/guide', label: 'Process Guide', icon: BookOpen },
     ...(user?.role === 'admin' ? [{ to: '/settings', label: 'Settings', icon: Settings }] : []),
@@ -89,9 +88,9 @@ export default function Layout() {
             TEST VERSION · try new changes here · data here is a copy and does not change the live portal
           </div>
         )}
-        <main className={`flex-1 ${loc.pathname === '/looker' || loc.pathname === '/' ? 'overflow-hidden bg-[#eeeeee]' : 'overflow-y-auto'}`}>
-          {/* Looker = report canvas on grey; FMS-31 = full-width sheet; other pages centred */}
-          <div className={loc.pathname === '/' ? 'h-full' : loc.pathname === '/looker' ? 'px-3 py-2.5' : loc.pathname === '/fms' || loc.pathname === '/helpers' || loc.pathname === '/crr' ? 'px-4 py-4' : 'mx-auto max-w-7xl px-4 py-6 sm:px-6'}><Outlet /></div>
+        <main className={`flex-1 ${loc.pathname === '/rescue-board' || loc.pathname === '/' ? 'overflow-hidden bg-[#eeeeee]' : 'overflow-y-auto'}`}>
+          {/* Rescue Board (was Looker) = report canvas on grey; FMS-31 = full-width sheet; other pages centred */}
+          <div className={loc.pathname === '/' ? 'h-full' : loc.pathname === '/rescue-board' ? 'px-3 py-2.5' : loc.pathname === '/fms' ? 'px-4 py-4' : 'mx-auto max-w-7xl px-4 py-6 sm:px-6'}><Outlet /></div>
         </main>
       </div>
       {user?.must_change_password && <ChangePassword forced onDone={() => { const u = { ...user, must_change_password: false }; auth.set(null, u); setUser(u); }} />}
