@@ -19,13 +19,16 @@ const istToday = () => new Date(Date.now() + 330 * 60000).toISOString().slice(0,
 const canEdit = () => ['admin', 'sc'].includes(auth.user?.role);
 const SHADE_TO_ECS = { Natural: 'NATURAL', 'Golden Yellow': 'GOLDEN', 'Cadbury Brown': 'CADBURY' };
 
-export default function Crr() {
-  const [sp, setSp] = useSearchParams();
-  const tab = TABS.some(([k]) => k === sp.get('tab')) ? sp.get('tab') : 'today';
+/** embedded = shown as the CRR CALLING tab of FMS-31: own tab kept in ?sub=, FMS-31 keeps ?tab=crrcall */
+export default function Crr({ embedded }) {
+  const [sp, setSp0] = useSearchParams();
+  const P = embedded ? 'sub' : 'tab';
+  const setSp = ({ tab: t }) => setSp0(embedded ? { tab: 'crrcall', sub: t } : { tab: t });
+  const tab = TABS.some(([k]) => k === sp.get(P)) ? sp.get(P) : 'today';
   return (
     <>
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        <span className="mr-2 rounded border-2 border-[#1e4d2b] bg-[#34a853] px-4 py-1.5 text-[15px] font-bold text-black">CRR CALLING</span>
+        {!embedded && <span className="mr-2 rounded border-2 border-[#1e4d2b] bg-[#34a853] px-4 py-1.5 text-[15px] font-bold text-black">CRR CALLING</span>}
         {TABS.map(([k, l]) => (
           <button key={k} onClick={() => setSp({ tab: k })}
             className={`rounded border px-3 py-1.5 text-[12px] font-bold uppercase ${tab === k ? 'border-[#3949ab] bg-[#3949ab] text-white' : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'}`}>{l}</button>

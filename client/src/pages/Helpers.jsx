@@ -111,16 +111,27 @@ function SoReports({ which }) {
     <Grid cols={[{ k: 'A', label: 'Unique Consignee', w: 320 }, { k: 'B', label: 'Dealer name', w: 320 }]} rows={rows} /></>);
 }
 
-export default function Helpers() {
-  const [sp, setSp] = useSearchParams();
+/** embedded = shown as the HELPER SHEETS tab of FMS-31: own tab kept in ?sub=, FMS-31 keeps ?tab=helpers */
+export default function Helpers({ embedded }) {
+  const [sp, setSp0] = useSearchParams();
+  const P = embedded ? 'sub' : 'tab';
+  const setSp = ({ file: f, tab: t }) => setSp0({ ...(embedded ? { tab: 'helpers' } : {}), file: f, ...(t ? { [P]: t } : {}) });
   const file = FILES[sp.get('file')] ? sp.get('file') : 'h1';
   const tabs = FILES[file].tabs;
-  const tab = tabs.some((t) => t[0] === sp.get('tab')) ? sp.get('tab') : tabs[0][0];
+  const tab = tabs.some((t) => t[0] === sp.get(P)) ? sp.get(P) : tabs[0][0];
+  const subBar = (
+    <div className={`${embedded ? 'mb-2 flex-wrap rounded border border-slate-300' : 'sticky bottom-0 z-20 mt-3 overflow-x-auto border-t-2 border-[#3949ab]'} flex gap-1 bg-slate-100 px-1 pt-1`}>
+      {tabs.map(([k, label]) => (
+        <button key={k} onClick={() => setSp({ file, tab: k })}
+          className={`whitespace-nowrap rounded-t px-3 py-1.5 text-xs font-bold ${tab === k ? 'bg-[#3949ab] text-white shadow' : 'border border-b-0 border-slate-400 bg-[#c5c7ee] text-slate-800 hover:bg-[#b7baea]'}`}>{label}</button>
+      ))}
+    </div>
+  );
   const { data: meta } = useApi('/fms/meta', []);
   return (
     <div className="flex min-h-full flex-col">
-      <div className="fms-head">
-        <h1 className="fms-title">{FILES[file].title}</h1>
+      <div className={embedded ? 'mb-2 flex flex-wrap items-center gap-2' : 'fms-head'}>
+        <h1 className={embedded ? 'text-[15px] font-bold text-slate-800' : 'fms-title'}>{FILES[file].title}</h1>
         <span className="fms-tabname">{tabs.find((t) => t[0] === tab)?.[1]}</span>
         <div className="ml-auto flex gap-1">
           {Object.entries(FILES).map(([k, f]) => (
@@ -129,6 +140,7 @@ export default function Helpers() {
           ))}
         </div>
       </div>
+      {embedded && subBar}
       <div className="flex-1">
         {!meta ? <Spinner />
           : tab === 'oosheet' ? <OpenOrderSheet />
@@ -142,12 +154,7 @@ export default function Helpers() {
               : tab === 'xdealer' ? <CrossSell which="dealer" /> : tab === 'xcons' ? <CrossSell which="cons" />
                 : <SalesTab key={tab} kind={tab} tab={meta.sales[tab]} />}
       </div>
-      <div className="sticky bottom-0 z-20 mt-3 flex gap-1 overflow-x-auto border-t-2 border-[#3949ab] bg-slate-100 px-1 pt-1">
-        {tabs.map(([k, label]) => (
-          <button key={k} onClick={() => setSp({ file, tab: k })}
-            className={`whitespace-nowrap rounded-t px-3 py-1.5 text-xs font-bold ${tab === k ? 'bg-[#3949ab] text-white shadow' : 'border border-b-0 border-slate-400 bg-[#c5c7ee] text-slate-800 hover:bg-[#b7baea]'}`}>{label}</button>
-        ))}
-      </div>
+      {!embedded && subBar}
     </div>
   );
 }
