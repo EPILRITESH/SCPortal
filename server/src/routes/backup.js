@@ -58,6 +58,8 @@ export async function backupTabs() {
   tabs['SCOT – calling status'] = { columns: ['Consignee', 'Date', 'Status', 'Remark', 'Updated at', 'By'],
     rows: (await all('SELECT * FROM scot_calls ORDER BY consignee_key, date')).map((x) => [x.consignee_key, x.date, x.status, x.remark, x.updated_at, x.updated_by].map(cell)) };
   tabs['SCOT – remarks'] = { columns: ['Consignee', 'Remarks', 'Updated at', 'By'], rows: (await all('SELECT * FROM scot_notes ORDER BY consignee_key')).map((x) => [x.consignee_key, x.remarks, x.updated_at, x.updated_by].map(cell)) };
+  const CALL_COLS = ['id', 'call_date', 'call_at', 'caller_name', 'dealer', 'consignee', 'status', 'feedback', 'scot_code', 'shade', 'qc_complaint', 'next_date', 'updation', 'enquiry_id'];
+  tabs['CRR calls'] = { columns: CALL_COLS, rows: (await all('SELECT * FROM calls ORDER BY id')).map((x) => CALL_COLS.map((c) => cell(x[c]))) };
   tabs['OPEN ORDER – typed RECO / DIRECT CANCEL'] = { columns: ['UID', 'RECO QTY', 'DIRECT CANCEL QTY', 'DISPATCH QTY', 'Updated at', 'By'],
     rows: (await all('SELECT * FROM open_order_manual ORDER BY uid')).map((x) => [x.uid, x.reco, x.direct_cancel, x.dispatch, x.updated_at, x.updated_by].map(cell)) };
   return tabs;

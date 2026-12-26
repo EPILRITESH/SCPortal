@@ -52,7 +52,8 @@ function score(h, label) {
   return a.length >= 4 && b.length >= 4 && (a.includes(b) || b.includes(a)) ? 1 : 0;
 }
 
-function BulkUpload({ kind, tab, onClose, onDone }) {
+/** erp (CRR data upload, T1): { from, to, fillDown, pivot } → check first (new / duplicate), then load through /crr/upload */
+export function BulkUpload({ kind, tab, onClose, onDone, erp }) {
   const inputs = tab.cols.filter((c) => c.in);
   const [sheet, setSheet] = useState(null);
   const [map, setMap] = useState({});
@@ -85,7 +86,17 @@ function BulkUpload({ kind, tab, onClose, onDone }) {
   };
   const pick = async (file) => { try { load(await readTableFile(file), file.name); } catch (e) { setError(`Could not read ${file.name}: ${e.message}`); } };
   const rows = useMemo(() => (sheet ? sheet.body.map((r) => Object.fromEntries(inputs.map((c) => [c.col, map[c.col] !== '' && map[c.col] != null ? r[+map[c.col]] ?? null : null]))) : []), [sheet, map, inputs]);
+  const [check, setCheck] = useState(null);
+  useEffect(() => { setCheck(null); }, [sheet, map, erp?.from, erp?.to, erp?.fillDown, erp?.pivot]);
+  const sendErp = async (dryRun) => {
+    setBusy(true); setError(null);
+    try {
+      const o = await api('/crr/upload', { method: 'POST', body: { kind, rows, ...erp, file: sheet.name, dryRun } });
+      if (dryRun) setCheck(o); else { setCheck(o); setResult(null); toast(`${o.added} rows added to ${tab.title}`); onDone(o); }
+    } catch (e) { setError(e.message); } finally { setBusy(false); }
+  };
   const send = async () => {
+    if (erp) return sendErp(false);
     setBusy(true); setError(null);
     try {
       // big tabs go in parts of 1,500 rows (the first part replaces the tab when asked)
@@ -102,12 +113,14 @@ function BulkUpload({ kind, tab, onClose, onDone }) {
 
   return (
     <Modal open wide onClose={onClose} title={`${tab.title} – bulk upload`}
-      footer={<><Button variant="secondary" onClick={onClose}>Close</Button>{sheet && <Button icon={Upload} loading={busy} onClick={send}>Upload {rows.length} rows</Button>}</>}>
+      footer={<><Button variant="secondary" onClick={onClose}>Close</Button>
+        {sheet && erp && <Button variant="secondary" loading={busy && !check} onClick={() => sendErp(true)}>Check {rows.length} lines</Button>}
+        {sheet && (!erp || (check?.dryRun && check.rows > 0)) && <Button icon={Upload} loading={busy} onClick={send}>{erp ? `Upload ${check.rows} new rows` : `Upload ${rows.length} rows`}</Button>}</>}>
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="Excel / CSV / PDF file" hint="ERP export or the sheet tab downloaded"><input type="file" accept=".xlsx,.csv,.txt,.pdf" className="input" onChange={(e) => e.target.files[0] && pick(e.target.files[0])} /></Field>
-        <Field label="How to load" hint={mode === 'replace' ? `Every old row of ${tab.title} is removed first` : 'Rows already there are skipped'}>
+        <Field label="Excel / CSV / PDF file" hint="ERP export or the sheet tab downloaded"><input type="file" accept=".xlsx,.xls,.csv,.txt,.pdf" className="input" onChange={(e) => e.target.files[0] && pick(e.target.files[0])} /></Field>
+        {!erp && <Field label="How to load" hint={mode === 'replace' ? `Every old row of ${tab.title} is removed first` : 'Rows already there are skipped'}>
           <Select value={mode} onChange={(e) => setMode(e.target.value)} options={[{ value: 'append', label: 'Add new rows' }, { value: 'replace', label: 'Replace the whole tab' }]} />
-        </Field>
+        </Field>}
       </div>
       <Field className="mt-3" label="…or paste rows copied from Excel / Google Sheet (with the header row)">
         <textarea className="input font-mono text-xs" rows={3} value={paste} onChange={(e) => setPaste(e.target.value)} onBlur={() => paste.trim() && load(parsePasted(paste), 'Pasted rows')} />
@@ -128,6 +141,10 @@ function BulkUpload({ kind, tab, onClose, onDone }) {
           </div>
         </>
       )}
+      {check && <div className={`mt-3 rounded px-3 py-2 text-sm ${check.dryRun ? 'bg-amber-50 text-amber-900' : 'bg-emerald-50 text-emerald-800'}`}>
+        <b>{check.dryRun ? 'Check result' : 'Uploaded'}:</b> {check.lines} lines in file · {check.filled} blank cells filled from the line above · <b>{check.rows} new</b> · {check.duplicate} duplicate order no. (already in the portal) · {check.out_of_range} outside {erp?.from} – {erp?.to}
+        {!check.dryRun && <> · added {check.added} · not loaded {check.error_count}</>}
+        {check.errors?.slice(0, 5).map((e) => <div key={e.row} className="text-rose-700">{e.error}</div>)}</div>}
       {result && <div className="mt-3 rounded bg-emerald-50 px-3 py-2 text-sm text-emerald-800">Received {result.received} · added {result.added} · already there {result.skipped} · not loaded {result.error_count}{result.progress ? ` · sending ${result.progress}…` : ""}
         {result.errors?.slice(0, 5).map((e) => <div key={e.row} className="text-rose-700">{e.error}</div>)}</div>}
       <div className="mt-3"><ErrorBox error={error} /></div>

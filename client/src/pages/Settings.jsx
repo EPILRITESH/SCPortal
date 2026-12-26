@@ -237,6 +237,8 @@ const RULES = [
   ['open_order_from', 'Open orders fill FMS-31 from', 'H4 orders dated on/after this go to FMS-31 → OPEN ORDER.', 'date'],
   ['report_shade', 'Order & dispatch report shade', 'H3 ORDER AND DISPATCH REPORT counts only this shade.', 'text'],
   ['report_from', 'Order & dispatch report from', '', 'date'], ['report_to', 'Order & dispatch report to (not included)', '', 'date'],
+  ['call_gap_days', 'Call list: days without a call', 'A regular party not called for this many days comes back on today\'s call list.', 'number'],
+  ['pending_red_pct', 'Call list: pending % shown red above', 'Pending order qty ÷ average order per month × 100.', 'number'],
 ];
 function Rules() {
   const [d, setD] = useState(null);

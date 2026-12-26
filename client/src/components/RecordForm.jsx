@@ -4,6 +4,7 @@ import { api } from '../api';
 import { Modal, Button, Field, ErrorBox, toast, useApi } from './ui';
 import { FieldInput, useMasters } from './fields';
 import { Dropdown } from './Dropdown';
+import { useEnv, testOnly } from '../env';
 
 export default function RecordForm({ proc, record, defaults = {}, onClose, onSaved }) {
   const [f, setF] = useState(record?.fields || defaults);
@@ -11,6 +12,8 @@ export default function RecordForm({ proc, record, defaults = {}, onClose, onSav
   const [error, setError] = useState(null);
   const masters = useMasters();
   const { data: dealers } = useApi(proc.key === 'crr' ? '/dealers' : null);
+  const newForm = testOnly(useEnv()) && proc.key === 'crr'; // CRR WebApp T5: consignee picked from the dealer's parties
+  const { data: parties } = useApi(newForm ? '/crr/parties' : null);
   const change = (key, v) => setF((x) => {
     const n = { ...x, [key]: v };
     // CRR: category + location come from the dealer master (sheet: CLIENT DETAILS)
@@ -44,6 +47,9 @@ export default function RecordForm({ proc, record, defaults = {}, onClose, onSav
                 {fd.key === 'dealer' && dealers ? (
                   <Dropdown value={vals.dealer || ''} placeholder="Select dealer" allowCustom onChange={(v) => change('dealer', v)}
                     options={dealers.filter((d) => d.active).map((d) => ({ value: d.name, label: d.name, hint: d.location }))} />
+                ) : fd.key === 'consignee' && parties ? (
+                  <Dropdown value={vals.consignee || ''} placeholder={vals.dealer ? 'Select consignee of this dealer' : 'Select consignee'} allowCustom onChange={(v) => change('consignee', v)}
+                    options={parties.filter((x) => !vals.dealer || x.dealer === vals.dealer).map((x) => ({ value: x.consignee, label: x.consignee, hint: x.location }))} />
                 ) : <FieldInput field={fd} value={vals[fd.key]} masters={masters} onChange={(v) => change(fd.key, v)} />}
               </Field>
             ))}

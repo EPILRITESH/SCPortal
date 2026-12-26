@@ -10,6 +10,7 @@ import { fastImport } from '../importer.js';
 import { H4_KINDS, rebuildOpenOrder, openOrderSheet, openOrderReports, setOpenManual, autoCrrNbd, soReports, openOrderFrom, rules, RULE_DEFAULTS } from '../helpers.js';
 import { crossSell } from '../phase2.js';
 import { scotSheet, setCall, setNote, importScot } from '../scot.js';
+import { parties, callList, saveCall, updateCall, listCalls, erpUpload, uploadLog, summary, UPLOAD_TYPES, CALL_OPTIONS } from '../crr.js';
 import { partyAnalysis, orderDispatchReport, weeklyPivots, shadeSummary } from '../h3.js';
 import { stepsOf, updateRecord, syncScot, parseRecord } from '../fms.js';
 
@@ -296,6 +297,21 @@ r.get('/helpers/h3/order-dispatch', async (req, res) => res.json(await orderDisp
 r.get('/helpers/h3/weekly', async (req, res) => res.json(await weeklyPivots({ fy: req.query.fy })));
 r.get('/helpers/h3/shade', async (req, res) => res.json(await shadeSummary({ shade: req.query.shade || 'GOLDEN YELLOW' })));
 r.get('/helpers/so/reports', async (req, res) => res.json(await soReports()));
+
+// ---- CRR WebApp (blueprint T1 – T7)
+r.get('/crr/parties', async (req, res) => res.json(await parties()));
+r.get('/crr/call-list', async (req, res) => res.json(await callList({ mode: req.query.mode })));
+r.get('/crr/calls', async (req, res) => res.json({ rows: await listCalls(req.query), options: CALL_OPTIONS }));
+r.post('/crr/calls', canEdit, async (req, res) => res.json(await saveCall(req.body || {}, req.user)));
+r.put('/crr/calls/:id', canEdit, async (req, res) => res.json(await updateCall(Number(req.params.id), req.body || {}, req.user)));
+r.delete('/crr/calls/:id', requireRole(), async (req, res) => { await run('DELETE FROM calls WHERE id=?', Number(req.params.id)); res.json({ ok: true }); });
+r.get('/crr/summary', async (req, res) => res.json(await summary(req.query)));
+r.get('/crr/upload', async (req, res) => res.json({ types: UPLOAD_TYPES, log: await uploadLog() }));
+r.post('/crr/upload', canEdit, async (req, res) => {
+  const out = await erpUpload(req.body || {});
+  if (out.added) out.recomputed = (await afterWrite(req.body.kind)).updated;
+  res.json(out);
+});
 
 r.get('/deck/data', async (req, res) => {
   const rows = await fmsRows(`process='crr'`, [], { limit: 100000, offset: 0, order: 'ASC' });

@@ -203,7 +203,10 @@ export const SALES_TABS = {
     title: 'consignee data', helper: 'master', date: null, dealer: 'B', consignee: 'A', docNo: 'A', qty: null, amount: null,
     cols: [c('A', 'CONSIGNEE NAME', 'consignee', { in: 1, req: 1 }), c('B', 'DEALER NAME', 'dealer', { in: 1, master: 'dealer' }), c('C', 'TYPE', 'type', { in: 1, options: ['DEALER', 'DIRECT', 'EXPORT'] }),
       c('D', 'NUMBER (CONSIGNEE)', 'phone', { in: 1 }), c('E', 'Email (CONSGINEE)', 'email', { in: 1 }), c('F', 'CONTACT PERSON (CONSIGNEE)', 'person', { in: 1 }),
-      c('G', 'LOCAL / EXPORT', 'market', { in: 1, options: ['LOCAL', 'EXPORT'] })],
+      c('G', 'LOCAL / EXPORT', 'market', { in: 1, options: ['LOCAL', 'EXPORT'] }),
+      // party master (CRR WebApp T2)
+      c('H', 'DC CLIENT', 'dc_client', { in: 1, options: ['SUPER DC', 'DC'] }), c('I', 'LOCATION', 'location', { in: 1 }),
+      c('J', 'CAPACITY (MT / MONTH)', 'capacity', { in: 1, type: 'number' }), c('K', 'PREFERRED CALL TIME', 'call_time', { in: 1 })],
   },
   dc: {
     title: 'New DC Sheet', helper: 'h1', date: null, dealer: 'B', consignee: 'A', docNo: 'A', qty: null, amount: null,

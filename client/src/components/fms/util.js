@@ -81,10 +81,15 @@ async function readPdf(file) {
   return rows;
 }
 
-/** Excel (.xlsx), CSV or PDF → array of rows (arrays of cells) */
+/** Excel (.xlsx / old .xls from the ERP), CSV or PDF → array of rows (arrays of cells) */
 export async function readTableFile(file) {
   if (/\.pdf$/i.test(file.name)) return readPdf(file);
   if (/\.(csv|txt|tsv)$/i.test(file.name)) return parsePasted(await file.text());
+  if (/\.xls$/i.test(file.name)) {
+    const XLSX = await import('xlsx');
+    const wb = XLSX.read(await file.arrayBuffer(), { type: 'array', cellDates: true });
+    return XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: true, defval: null }).map((r) => r.map(cellOut));
+  }
   const { default: readXlsx } = await import('read-excel-file');
   return (await readXlsx(file)).map((r) => r.map(cellOut));
 }

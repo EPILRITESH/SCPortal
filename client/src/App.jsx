@@ -11,6 +11,7 @@ import Settings from './pages/Settings';
 import Guide from './pages/Guide';
 import Fms31 from './pages/Fms31';
 import Helpers from './pages/Helpers';
+import Crr from './pages/Crr';
 import { useEnv, testOnly } from './env';
 
 // Helper Sheets: test portal only (live goes back to the Dashboard)
@@ -35,6 +36,7 @@ export default function App() {
           <Route path="looker" element={<Looker />} />
           <Route path="deck" element={<Navigate to="/" replace />} />
           <Route path="helpers" element={<TestOnly><Helpers /></TestOnly>} />
+          <Route path="crr" element={<TestOnly><Crr /></TestOnly>} />
           <Route path="p/:process" element={<Navigate to="/fms" replace />} />
           <Route path="p/:process/:id" element={<RecordDetail />} />
           <Route path="guide" element={<Guide />} />

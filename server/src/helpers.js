@@ -39,6 +39,8 @@ export const RULE_DEFAULTS = {
   open_order_from: '2026-04-01', // orders from this date fill FMS-31 → OPEN ORDER
   report_shade: 'GOLDEN YELLOW', // H3 ORDER AND DISPATCH REPORT shade
   report_from: '2026-04-01', report_to: '2027-01-01',
+  call_gap_days: 7, // CRR call list: a regular party not called for N days comes back on today's list
+  pending_red_pct: 100, // CRR call list: pending % above this is shown red
 };
 export async function rules() {
   let saved = {};

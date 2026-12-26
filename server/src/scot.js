@@ -74,10 +74,10 @@ export async function scotSheet({ month } = {}) {
     const dom = new Map(); for (const r of s) { const x = +r.d.slice(8, 10); dom.set(x, (dom.get(x) || 0) + 1); }
     const cr = credit.get(k); const ex = exp.get(k); const type = proper(c.C);
     const row = {
-      id: c.id, k, E: sdc.has(k) ? 'SUPER DC' : dc.has(k) ? 'DC' : '', C: c.B || '', D: c.A, F: type,
+      id: c.id, k, E: c.H || (sdc.has(k) ? 'SUPER DC' : dc.has(k) ? 'DC' : ''), C: c.B || '', D: c.A, F: type,
       G: dl?.contact_no || '', H: dl?.contact_person || '', I,
       J: (uniq.get(`${k}|bf`) || []).join(', '), K: (uniq.get(`${k}|gsm`) || []).join(', '), L: (uniq.get(`${k}|color`) || []).join(', '),
-      M, N: I ? M / I : 0, O: open.get(k) || 0, P: cap.get(k) ?? '', Q, R: d?.last || '', S: d?.prev || 0,
+      M, N: I ? M / I : 0, O: open.get(k) || 0, P: c.J !== '' && c.J != null ? c.J : cap.get(k) ?? '', Q, R: d?.last || '', S: d?.prev || 0,
       T: Math.round((freqDates.size / (+R.active_days || 90)) * 7), U: Q ? s.filter((r) => r.d <= Q).reduce((a, r) => a + n(r.qty), 0) : 0,
       V: '-', W: ex?.eta || '-', X: cr?.B ?? '-', Y: lacs(pay.get(k) ?? cr?.C), Z: qc.get(k) || '', AA: lastRemark.get(k) || '', AB: notes.get(k) || '',
       AC: [...dom.entries()].sort((a, b) => b[1] - a[1] || a[0] - b[0]).slice(0, 3).map((x) => x[0]).join(', '),
